@@ -89,6 +89,25 @@ class TaxonomyBundleImporter @Inject constructor(
 
     suspend fun importJson(raw: String): TaxonomyImportResult {
         val artifact = json.decodeFromString<BundledTaxonomy>(raw)
+        val expectedConceptCount = artifact.concepts.size
+        val expectedAliasCount = artifact.concepts.sumOf { it.aliases.size }
+        val expectedVariantCount = artifact.concepts.sumOf { it.officialMappings.size }
+        if (
+            expectedConceptCount > 0 &&
+            artifact.artifactChecksum.isNotBlank() &&
+            database.taxonomyDao().totalConceptCount() == expectedConceptCount &&
+            database.taxonomyDao().countConceptsForVersionAndChecksum(
+                version = artifact.taxonomyVersion,
+                checksum = artifact.artifactChecksum,
+            ) == expectedConceptCount
+        ) {
+            return TaxonomyImportResult(
+                taxonomyVersion = artifact.taxonomyVersion,
+                importedConcepts = expectedConceptCount,
+                importedAliases = expectedAliasCount,
+                importedMappings = expectedVariantCount,
+            )
+        }
         validate(artifact, raw)
         val concepts = artifact.concepts.map { concept ->
             TaxonomyConceptEntity(

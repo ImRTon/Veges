@@ -86,6 +86,20 @@ abstract class TaxonomyDao {
     )
     abstract suspend fun publishedVegetableCommodityCodeCount(): Int
 
+    @Query(
+        """
+        SELECT COUNT(*) FROM taxonomy_concepts
+        WHERE taxonomyVersion = :version AND artifactChecksum = :checksum
+        """,
+    )
+    abstract suspend fun countConceptsForVersionAndChecksum(
+        version: String,
+        checksum: String,
+    ): Int
+
+    @Query("SELECT COUNT(*) FROM taxonomy_concepts")
+    abstract suspend fun totalConceptCount(): Int
+
     @Transaction
     @Query(
         """

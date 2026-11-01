@@ -495,6 +495,7 @@ fun HomeScreen(
                 when (page) {
                     0 -> TrackedList(
                         items = state.tracked,
+                        isLoaded = state.isTrackedLoaded,
                         listState = trackedListState,
                         onBrowseCatalog = onBrowseCatalog,
                         onConceptSelected = onConceptSelected,
@@ -1144,13 +1145,22 @@ private fun DrawScope.drawRealisticExtremeHeat(
 @Composable
 private fun TrackedList(
     items: List<HomeItem>,
+    isLoaded: Boolean,
     listState: LazyListState,
     onBrowseCatalog: () -> Unit,
     onConceptSelected: (String) -> Unit,
     onMoveItem: (draggedConceptId: String, targetConceptId: String) -> Unit,
 ) {
     if (items.isEmpty()) {
-        EmptyTrackedState(onBrowseCatalog)
+        if (isLoaded) {
+            EmptyTrackedState(onBrowseCatalog)
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .scrollable(rememberScrollableState { 0f }, Orientation.Vertical),
+            )
+        }
         return
     }
     var dragPreviewIds by remember { mutableStateOf<List<String>?>(null) }

@@ -148,6 +148,23 @@ class VegesAppSemanticsTest {
     }
 
     @Test
+    fun homeDoesNotFlashEmptyTrackedPromptWhileInitialLoadIsPending() {
+        composeRule.setContent {
+            VegesTheme {
+                HomeScreen(
+                    state = HomeUiState(isTrackedLoaded = false),
+                    onBrowseCatalog = {},
+                    onRefresh = {},
+                    onDeclinerLookbackSelected = {},
+                    onConceptSelected = {},
+                )
+            }
+        }
+
+        composeRule.onAllNodesWithText("建立你的蔬果自選清單").assertCountEquals(0)
+    }
+
+    @Test
     fun trackedListOffersReorderWithoutVisibleHint() {
         composeRule.setContent {
             VegesTheme {
