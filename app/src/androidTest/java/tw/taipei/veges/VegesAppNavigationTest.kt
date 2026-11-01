@@ -1,6 +1,7 @@
 package tw.taipei.veges
 
 import android.os.SystemClock
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -50,6 +51,7 @@ class VegesAppNavigationTest {
     }
 
     @Test
+    @OptIn(ExperimentalTestApi::class)
     fun catalogSearchKeepsTextAfterImeActionAndBackspace() {
         composeRule.onNodeWithTag("top-level-蔬菜市場").performClick()
 

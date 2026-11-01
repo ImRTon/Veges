@@ -6,13 +6,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material3.AlertDialog
@@ -27,14 +31,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.math.BigDecimal
 import java.math.RoundingMode
 import tw.taipei.veges.designsystem.AlertEditorSheet
 import tw.taipei.veges.designsystem.PillChoiceRow
@@ -110,6 +119,8 @@ fun DetailScreen(
     previewName: String? = null,
     previewIllustrationAsset: String? = null,
 ) {
+    var variantPricesVisible by rememberSaveable(state.concept?.id?.value) { mutableStateOf(false) }
+    val vegetable = state.concept?.takeIf { it.category == ProduceCategory.VEGETABLE }
     state.untrackConfirmationCount?.let { count ->
         AlertDialog(
             onDismissRequest = onDismissUntrack,
@@ -121,6 +132,14 @@ fun DetailScreen(
             dismissButton = {
                 TextButton(onClick = onDismissUntrack) { Text("保留") }
             },
+        )
+    }
+    if (variantPricesVisible && vegetable != null) {
+        VegetableVariantPriceDialog(
+            householdName = vegetable.householdName,
+            basis = state.selectedBasis,
+            prices = state.variantPrices.filter { it.basis == state.selectedBasis },
+            onDismiss = { variantPricesVisible = false },
         )
     }
     val displayName = state.concept?.householdName ?: previewName
@@ -210,6 +229,9 @@ fun DetailScreen(
                 itemLabel = MarketBasis::displayName,
             )
             Surface(
+                modifier = Modifier.testTag("market-reference-price"),
+                onClick = { variantPricesVisible = true },
+                enabled = vegetable != null,
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 tonalElevation = 1.dp,
@@ -238,6 +260,13 @@ fun DetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                        }
+                        if (vegetable != null) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = "查看各品種價格",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                     if (state.estimate == null || point == null) {
@@ -310,6 +339,72 @@ fun DetailScreen(
             }
         }
     }
+}
+
+@Composable
+private fun VegetableVariantPriceDialog(
+    householdName: String,
+    basis: MarketBasis,
+    prices: List<VariantMarketPrice>,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${householdName}各品種參考價") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "${basis.displayName()}・元 / 台斤",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                if (prices.isEmpty()) {
+                    Text("目前無品種行情")
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).testTag("variant-price-list"),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        itemsIndexed(prices, key = { _, price -> price.commodityCode.value }) { index, price ->
+                            if (index > 0) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        price.officialName.variantDisplayName(householdName),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        price.observedOn?.let {
+                                            "行情日期 ${it.year}/${it.monthValue}/${it.dayOfMonth}"
+                                        } ?: "目前無行情",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                                Text(
+                                    price.wholesaleAverage?.amount
+                                        ?.multiply(BigDecimal("2.0"))
+                                        ?.setScale(2, RoundingMode.HALF_UP)
+                                        ?.toPlainString()
+                                        ?: "—",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Black,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("關閉") }
+        },
+    )
 }
 
 @Composable
