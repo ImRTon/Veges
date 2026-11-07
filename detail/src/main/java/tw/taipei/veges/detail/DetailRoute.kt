@@ -352,15 +352,13 @@ fun DetailScreen(
                                             .size(28.dp)
                                             .testTag("open-price-calibration"),
                                         shape = CircleShape,
-                                        color = if (isCalibrated) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                        } else {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                        },
+                                        color = MaterialTheme.colorScheme.onSurface.copy(
+                                            alpha = if (isCalibrated) 0.16f else 0.07f,
+                                        ),
                                         border = BorderStroke(
                                             width = 1.dp,
-                                            color = MaterialTheme.colorScheme.primary.copy(
-                                                alpha = if (isCalibrated) 0.50f else 0.28f,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(
+                                                alpha = if (isCalibrated) 0.42f else 0.20f,
                                             ),
                                         ),
                                     ) {
@@ -369,7 +367,11 @@ fun DetailScreen(
                                                 imageVector = CalibrationTuneIcon,
                                                 contentDescription = "價格校正",
                                                 modifier = Modifier.size(15.dp),
-                                                tint = MaterialTheme.colorScheme.primary,
+                                                tint = if (isCalibrated) {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
                                             )
                                         }
                                     }
