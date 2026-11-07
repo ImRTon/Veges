@@ -12,12 +12,15 @@ import tw.taipei.veges.data.local.SourceObservationEntity
 import tw.taipei.veges.data.local.TaxonomyConceptWithDetails
 import tw.taipei.veges.data.local.VegesDatabase
 import tw.taipei.veges.data.repository.toEntity
+import tw.taipei.veges.domain.EmptyRetailCalibrationRepository
 import tw.taipei.veges.domain.EstimationMath
 import tw.taipei.veges.domain.EstimatorFeatureSet
 import tw.taipei.veges.domain.EstimatorRegistry
 import tw.taipei.veges.domain.MarketBasis
 import tw.taipei.veges.domain.PriceUnit
 import tw.taipei.veges.domain.ProduceConceptId
+import tw.taipei.veges.domain.RetailCalibrationRegression
+import tw.taipei.veges.domain.RetailCalibrationRepository
 import tw.taipei.veges.domain.RuntimeEstimateResult
 
 fun interface EstimateRefreshCoordinator {
@@ -28,19 +31,46 @@ class RoomTemporaryFactorEstimateRefreshCoordinator @Inject constructor(
     private val database: VegesDatabase,
     private val artifactLoader: TemporaryFactorArtifactLoader,
     private val clock: Clock,
+    private val calibrationRepository: RetailCalibrationRepository,
 ) : EstimateRefreshCoordinator {
+    constructor(
+        database: VegesDatabase,
+        artifactLoader: TemporaryFactorArtifactLoader,
+        clock: Clock,
+    ) : this(
+        database = database,
+        artifactLoader = artifactLoader,
+        clock = clock,
+        calibrationRepository = EmptyRetailCalibrationRepository,
+    )
+
     override suspend fun calculateNewEstimates(): List<EstimateEntity> {
         val artifact = artifactLoader.load()
         val registry = EstimatorRegistry(clock = clock)
+        val userSamples = calibrationRepository.allReports().map { it.toSample() }
         val estimates = database.taxonomyDao()
             .publishedConceptsWithDetails()
             .flatMap { concept ->
+                val conceptId = ProduceConceptId(concept.concept.stableId)
+                val linearParams = RetailCalibrationRegression.parametersForConcept(
+                    conceptId = conceptId,
+                    category = concept.concept.category,
+                    commodityCodes = concept.variants.map { it.commodityCode },
+                    samples = userSamples,
+                    referenceDate = LocalDate.now(clock),
+                )
+                val conceptArtifact = artifact.copy(
+                    parameters = artifact.parameters + mapOf(
+                        "wholesaleToMarketFactor" to linearParams.slopeK,
+                        "retailFixedMarkupNtdPerTaiJin" to linearParams.interceptC,
+                    ),
+                )
                 val byMarket = loadObservations(concept)
                 MarketBasis.entries.flatMap { basis ->
                     aggregationsForBasis(basis, byMarket).mapNotNull { input ->
                         val result = registry.estimate(
-                            artifact = artifact,
-                            conceptId = ProduceConceptId(concept.concept.stableId),
+                            artifact = conceptArtifact,
+                            conceptId = conceptId,
                             basis = basis,
                             sourceDate = input.sourceDate,
                             sourceDates = input.rows.map { it.observedOn }.distinct().sorted(),
@@ -134,7 +164,10 @@ class RoomTemporaryFactorEstimateRefreshCoordinator @Inject constructor(
         ) {
             return null
         }
-        val weightedAverage = EstimationMath.weightedAverage(
+        // Varieties of one produce item can differ several-fold in price; the volume-weighted
+        // median follows what most of the volume traded at instead of being pulled up by a
+        // premium minority variety.
+        val typicalPrice = EstimationMath.weightedMedian(
             rows.map { requireNotNull(it.averagePrice) to requireNotNull(it.volume) },
         ) ?: return null
         val weightedLower = EstimationMath.weightedAverage(
@@ -145,9 +178,9 @@ class RoomTemporaryFactorEstimateRefreshCoordinator @Inject constructor(
         ) ?: return null
         return AggregatedWholesale(
             sourceDate = rows.first().observedOn,
-            averageNtdPerKg = weightedAverage,
-            lowerNtdPerKg = weightedLower,
-            upperNtdPerKg = weightedUpper,
+            averageNtdPerKg = typicalPrice,
+            lowerNtdPerKg = weightedLower.min(typicalPrice),
+            upperNtdPerKg = weightedUpper.max(typicalPrice),
             volumeKg = rows.sumOf { requireNotNull(it.volume) },
             rows = rows,
         )

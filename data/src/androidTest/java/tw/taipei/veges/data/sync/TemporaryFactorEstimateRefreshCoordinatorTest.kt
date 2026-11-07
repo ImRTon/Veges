@@ -86,13 +86,48 @@ class TemporaryFactorEstimateRefreshCoordinatorTest {
         val second = database.estimateDao().latest(CONCEPT_ID, MarketBasis.TAIPEI_SECOND)
         assertNotNull(combined)
         assertEquals(LocalDate.parse("2026-07-14"), combined?.sourceDate)
-        assertEquals(BigDecimal("66.00"), combined?.pointValue)
-        assertEquals(BigDecimal("48.00"), first?.pointValue)
+        assertEquals(BigDecimal("64.40"), combined?.pointValue)
+        assertEquals(BigDecimal("48.20"), first?.pointValue)
         assertEquals(LocalDate.parse("2026-07-15"), second?.sourceDate)
-        assertEquals(BigDecimal("120.00"), second?.pointValue)
+        assertEquals(BigDecimal("113.00"), second?.pointValue)
         assertEquals("2026-07-26", combined?.estimatorApprovedOn.toString())
         assertEquals("(wholesale NTD/kg × 0.6 kg/台斤) × 2.0", combined?.formula)
         assertEquals(0, combined?.pairedCalibrationPeriods)
+    }
+
+    @Test
+    fun sproutCategoryAppliesFixedPerishabilityMarkupOnTopOfMultiplier() = runTest {
+        val sproutId = "vegetable.moa.sx1"
+        database.taxonomyDao().replaceConcepts(
+            listOf(concept().copy(stableId = sproutId, householdName = "綠豆芽", normalizedHouseholdName = "綠豆芽")),
+        )
+        database.taxonomyDao().replaceVariants(
+            listOf(
+                OfficialVariantEntity(
+                    conceptId = sproutId,
+                    commodityCode = "SX1",
+                    officialName = "豆芽菜-綠豆芽",
+                    market = MarketBasis.TAIPEI_FIRST,
+                ),
+            ),
+        )
+        database.sourceDao().replaceObservations(
+            listOf(
+                // 12.5 NTD/kg = 7.5 NTD/台斤 -> 7.5 * 2.0 + 10.0 = 25.00 NTD/台斤
+                observation("sprout-first", MarketBasis.TAIPEI_FIRST, "2026-07-14", "12.5", "100")
+                    .copy(commodityCode = "SX1", officialName = "豆芽菜-綠豆芽"),
+            ),
+        )
+        val coordinator = RoomTemporaryFactorEstimateRefreshCoordinator(
+            database = database,
+            artifactLoader = TemporaryFactorArtifactLoader(context),
+            clock = clock,
+        )
+
+        coordinator.calculateNewEstimates()
+
+        val first = database.estimateDao().latest(sproutId, MarketBasis.TAIPEI_FIRST)
+        assertEquals(BigDecimal("25.00"), first?.pointValue)
     }
 
     private fun concept() = TaxonomyConceptEntity(

@@ -8,6 +8,35 @@ import org.junit.Test
 
 class EstimationMathTest {
     @Test
+    fun weightedMedianIgnoresMinorityPremiumVariety() {
+        // The common variety dominates volume; the imported premium one is a small share.
+        val values = listOf(
+            BigDecimal("80") to BigDecimal("700"),
+            BigDecimal("90") to BigDecimal("200"),
+            BigDecimal("400") to BigDecimal("100"),
+        )
+
+        assertEquals(BigDecimal("80.00000000"), EstimationMath.weightedMedian(values))
+        assertEquals(BigDecimal("114.00000000"), EstimationMath.weightedAverage(values))
+    }
+
+    @Test
+    fun weightedMedianAveragesNeighboursOnExactHalf() {
+        val values = listOf(
+            BigDecimal("60") to BigDecimal("50"),
+            BigDecimal("40") to BigDecimal("50"),
+        )
+
+        assertEquals(BigDecimal("50.00000000"), EstimationMath.weightedMedian(values))
+    }
+
+    @Test
+    fun weightedMedianRejectsEmptyOrNonPositiveWeights() {
+        assertEquals(null, EstimationMath.weightedMedian(emptyList()))
+        assertEquals(null, EstimationMath.weightedMedian(listOf(BigDecimal("10") to BigDecimal.ZERO)))
+    }
+
+    @Test
     fun normalizesKilogramToTaiJinWithDecimalRounding() {
         assertEquals(BigDecimal("16.67"), EstimationMath.kilogramsToTaiJin(BigDecimal("10")))
     }

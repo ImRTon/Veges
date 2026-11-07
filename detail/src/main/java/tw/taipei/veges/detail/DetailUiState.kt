@@ -5,9 +5,10 @@ import tw.taipei.veges.domain.Estimate
 import tw.taipei.veges.domain.ItemPriceDirectionEvaluation
 import tw.taipei.veges.domain.MarketBasis
 import tw.taipei.veges.domain.ProduceConcept
-import tw.taipei.veges.domain.UnavailableReason
 import tw.taipei.veges.domain.TrendPeriod
 import tw.taipei.veges.domain.TrendPoint
+import tw.taipei.veges.domain.UnavailableReason
+import tw.taipei.veges.domain.UserRetailPriceReport
 import tw.taipei.veges.domain.VariantMarketPrice
 
 data class DetailUiState(
@@ -25,6 +26,9 @@ data class DetailUiState(
     val priceDirectionEvaluation: ItemPriceDirectionEvaluation? = null,
     val hasActiveAlert: Boolean = false,
     val alertEditor: AlertEditorState? = null,
+    val calibrationReports: List<UserRetailPriceReport> = emptyList(),
+    val allCalibrationReports: List<UserRetailPriceReport> = emptyList(),
+    val calibrationEditor: PriceCalibrationEditorState? = null,
 )
 
 data class AlertEditorState(

@@ -86,11 +86,13 @@ class WholesaleMultiplierReferenceEvaluator : KnownEstimatorEvaluator {
         features: EstimatorFeatureSet,
     ): BigDecimal {
         val factor = parameters.required("wholesaleToMarketFactor")
-        require(factor.compareTo(BigDecimal("2.0")) == 0) {
-            "Temporary wholesale-to-market factor must be exactly 2.0"
+        val fixedMarkup = parameters["retailFixedMarkupNtdPerTaiJin"] ?: BigDecimal.ZERO
+        require(factor > BigDecimal.ZERO && fixedMarkup >= BigDecimal.ZERO) {
+            "Wholesale-to-market parameters must be non-negative with positive slope"
         }
         return EstimationMath.ntdPerKilogramToNtdPerTaiJin(features.wholesaleAverageNtdPerKg)
             .multiply(factor)
+            .add(fixedMarkup)
     }
 }
 

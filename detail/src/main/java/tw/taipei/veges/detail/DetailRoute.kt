@@ -1,6 +1,9 @@
 package tw.taipei.veges.detail
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -19,6 +24,11 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -34,26 +44,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.math.BigDecimal
 import java.math.RoundingMode
 import tw.taipei.veges.designsystem.AlertEditorSheet
 import tw.taipei.veges.designsystem.PillChoiceRow
+import tw.taipei.veges.designsystem.ProduceIllustration
 import tw.taipei.veges.designsystem.produceContainerTransform
 import tw.taipei.veges.designsystem.produceSharedIllustration
 import tw.taipei.veges.designsystem.produceSharedName
-import tw.taipei.veges.designsystem.ProduceIllustration
+import tw.taipei.veges.domain.Estimate
+import tw.taipei.veges.domain.EstimationMath
 import tw.taipei.veges.domain.MarketBasis
 import tw.taipei.veges.domain.ProduceCategory
 import tw.taipei.veges.domain.ProduceConceptId
+import tw.taipei.veges.domain.ProduceMarkupGroup
 import tw.taipei.veges.domain.TrendPeriod
 import tw.taipei.veges.domain.VariantMarketPrice
 
@@ -77,6 +92,7 @@ fun DetailRoute(
         onPeriodSelected = viewModel::selectPeriod,
         onToggleTracked = viewModel::toggleTracked,
         onSetAlert = viewModel::openAlertEditor,
+        onOpenPriceCalibration = viewModel::openCalibrationEditor,
         onToggleMethodology = viewModel::toggleMethodology,
         onConfirmUntrack = viewModel::confirmUntrackAndRemoveAlerts,
         onDismissUntrack = viewModel::dismissUntrackConfirmation,
@@ -101,6 +117,32 @@ fun DetailRoute(
             onDismiss = viewModel::closeAlertEditor,
         )
     }
+    state.calibrationEditor?.let { editor ->
+        val latestTrendKg = state.trendPoints
+            .filter { point ->
+                val avg = point.averageNtdPerKg
+                avg != null && avg > BigDecimal.ZERO
+            }
+            .maxByOrNull { it.date }
+            ?.averageNtdPerKg
+        PriceCalibrationSheet(
+            produceName = state.concept?.householdName ?: previewName ?: "這項蔬果",
+            conceptId = state.concept?.id ?: ProduceConceptId(conceptId),
+            category = state.concept?.category ?: ProduceCategory.VEGETABLE,
+            commodityCodes = state.concept?.officialVariants?.map { it.code.value }.orEmpty(),
+            currentMarketEstimate = state.estimate?.point?.amount,
+            latestWholesaleNtdPerTaiJin = latestTrendKg?.let(EstimationMath::ntdPerKilogramToNtdPerTaiJin),
+            editor = editor,
+            existingReports = state.calibrationReports,
+            allReports = state.allCalibrationReports,
+            onPaidAmountChanged = viewModel::updateCalibrationPaidAmount,
+            onWeightChanged = viewModel::updateCalibrationWeight,
+            onWeightUnitSelected = viewModel::selectCalibrationWeightUnit,
+            onSave = { viewModel.saveCalibrationReport() },
+            onDeleteReport = viewModel::deleteCalibrationReport,
+            onDismiss = viewModel::closeCalibrationEditor,
+        )
+    }
 }
 
 @Composable
@@ -112,6 +154,7 @@ fun DetailScreen(
     modifier: Modifier = Modifier,
     onPeriodSelected: (TrendPeriod) -> Unit = {},
     onSetAlert: () -> Unit = {},
+    onOpenPriceCalibration: () -> Unit = {},
     onConfirmUntrack: () -> Unit = {},
     onDismissUntrack: () -> Unit = {},
     onBack: () -> Unit = {},
@@ -228,72 +271,172 @@ fun DetailScreen(
                 onItemSelected = onBasisSelected,
                 itemLabel = MarketBasis::displayName,
             )
+            val actualChange = actualDailyChangePercent(state)
+            val topSignalColor = actualChangeAccentColor(actualChange)
+            val bottomSignalColor = radarSignalAccentColor(state.priceDirectionEvaluation)
             Surface(
                 modifier = Modifier.testTag("market-reference-price"),
                 onClick = { variantPricesVisible = true },
                 enabled = vegetable != null,
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(
+                    width = 1.dp,
+                    brush = dualZoneBorderBrush(
+                        topSignalColor = topSignalColor,
+                        bottomSignalColor = bottomSignalColor,
+                    ),
+                ),
                 tonalElevation = 1.dp,
             ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                Box(
+                    modifier = Modifier.background(
+                        brush = dualZoneBackgroundBrush(
+                            topSignalColor = topSignalColor,
+                            bottomSignalColor = bottomSignalColor,
+                        ),
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ),
                 ) {
-                    val point = state.estimate?.point
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("市場參考", style = MaterialTheme.typography.titleMedium)
-                            Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val point = state.estimate?.point
+                            // 第一列：市場參考 + 日期（左），校正鈕 + 品種箭頭（右），整列滿寬不擠壓下方數字
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        "市場參考",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                    if (state.estimate != null && point != null) {
+                                        val sourceDates = state.estimate.wholesaleSourceDates
+                                            .distinct()
+                                            .sorted()
+                                            .joinToString("、") { "${it.monthValue}/${it.dayOfMonth}" }
+                                        if (sourceDates.isNotEmpty()) {
+                                            Text(
+                                                "$sourceDates 批發行情",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    val isCalibrated = state.calibrationReports.isNotEmpty()
+                                    Surface(
+                                        onClick = onOpenPriceCalibration,
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .testTag("open-price-calibration"),
+                                        shape = CircleShape,
+                                        color = if (isCalibrated) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                        } else {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                        },
+                                        border = BorderStroke(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.primary.copy(
+                                                alpha = if (isCalibrated) 0.50f else 0.28f,
+                                            ),
+                                        ),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = CalibrationTuneIcon,
+                                                contentDescription = "價格校正",
+                                                modifier = Modifier.size(15.dp),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
+                                    if (vegetable != null) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronRight,
+                                            contentDescription = "查看各品種價格",
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            // 第二列：左邊大價格 + /台斤，右邊真實漲跌，強制單行不換行
+                            val priceText = point?.amount?.toPlainString() ?: "—"
+                            val priceFontSize = if (priceText.length >= 6) 34.sp else 40.sp
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        priceText,
+                                        style = MaterialTheme.typography.displaySmall.copy(
+                                            fontSize = priceFontSize,
+                                            lineHeight = (priceFontSize.value + 2f).sp,
+                                            letterSpacing = (-1).sp,
+                                        ),
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                    Text(
+                                        "/ 台斤",
+                                        modifier = Modifier.padding(bottom = 5.dp),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                                if (actualChange != null) {
+                                    ActualPriceChangeBadge(changePercent = actualChange)
+                                }
+                            }
+                            if (state.estimate == null || point == null) {
                                 Text(
-                                    point?.amount?.toPlainString() ?: "—",
-                                    style = MaterialTheme.typography.displaySmall,
-                                    fontWeight = FontWeight.Black,
-                                )
-                                Text(
-                                    " / 台斤",
-                                    modifier = Modifier.padding(bottom = 7.dp),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    "目前無可用估算",
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
-                        if (vegetable != null) {
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = "查看各品種價格",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (state.estimate == null || point == null) {
-                        Text(
-                            "目前無可用估算",
-                            color = MaterialTheme.colorScheme.error,
+                        ItemPriceDirectionRadarCard(
+                            householdName = state.concept?.householdName ?: "這項蔬果",
+                            basis = state.selectedBasis,
+                            evaluation = state.priceDirectionEvaluation,
                         )
-                    } else {
-                        val sourceDates = state.estimate.wholesaleSourceDates
-                            .distinct()
-                            .sorted()
-                            .joinToString("、") { "${it.monthValue}/${it.dayOfMonth}" }
-                        if (sourceDates.isNotEmpty()) {
-                            Text(
-                                "$sourceDates 批發行情",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
             }
-            ItemPriceDirectionRadarCard(
-                householdName = state.concept?.householdName ?: "這項蔬果",
-                basis = state.selectedBasis,
-                evaluation = state.priceDirectionEvaluation,
-            )
             if (
                 state.concept?.category == ProduceCategory.FRUIT &&
                 state.variantPrices.size > 1
@@ -323,7 +466,8 @@ fun DetailScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text("資料說明", style = MaterialTheme.typography.titleMedium)
-                        Text("估算公式：批發平均價（元/公斤）× 0.6 公斤/台斤 × 2.0")
+                        Text("估算公式：每台斤批發價 × 類別倍率 + 固定加價（依芽菜、菇類、葉菜、根莖、花果菜、水果調整）")
+                        Text("批發價：各品種依成交量取中位價，少量高價品種不會拉高參考價。")
                         Text(
                             "台北合併：台北一、台北二同日有效資料依成交量加權。",
                         )
@@ -386,10 +530,13 @@ private fun VegetableVariantPriceDialog(
                                         style = MaterialTheme.typography.labelMedium,
                                     )
                                 }
+                                val markup = ProduceMarkupGroup.classify(
+                                    category = ProduceCategory.VEGETABLE,
+                                    commodityCodes = listOf(price.commodityCode.value),
+                                ).defaultParameters
                                 Text(
                                     price.wholesaleAverage?.amount
-                                        ?.multiply(BigDecimal("2.0"))
-                                        ?.setScale(2, RoundingMode.HALF_UP)
+                                        ?.let(markup::estimateFromWholesaleTaiJin)
                                         ?.toPlainString()
                                         ?: "—",
                                     style = MaterialTheme.typography.titleLarge,
@@ -483,4 +630,154 @@ private fun MarketBasis.displayName(): String = when (this) {
     MarketBasis.TAIPEI_COMBINED -> "台北合併"
     MarketBasis.TAIPEI_FIRST -> "台北一"
     MarketBasis.TAIPEI_SECOND -> "台北二"
+}
+
+@Composable
+private fun ActualPriceChangeBadge(
+    changePercent: BigDecimal,
+    modifier: Modifier = Modifier,
+) {
+    val rounded = changePercent.setScale(1, RoundingMode.HALF_UP)
+    val sign = rounded.signum()
+    val accent = when {
+        sign > 0 -> RadarRisingRed
+        sign < 0 -> RadarFallingGreen
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val arrow = when {
+        sign > 0 -> "↗"
+        sign < 0 -> "↘"
+        else -> "→"
+    }
+    val formatted = if (sign > 0) "+${rounded.toPlainString()}%" else "${rounded.toPlainString()}%"
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.End,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                arrow,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 26.sp,
+                    lineHeight = 28.sp,
+                ),
+                fontWeight = FontWeight.Black,
+                color = accent,
+                maxLines = 1,
+                softWrap = false,
+            )
+            Text(
+                formatted,
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 22.sp,
+                    lineHeight = 24.sp,
+                    letterSpacing = (-0.5).sp,
+                ),
+                fontWeight = FontWeight.Black,
+                color = accent,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        Text(
+            "較前一交易日",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+private fun actualDailyChangePercent(state: DetailUiState): BigDecimal? {
+    val currentPoint = state.estimate?.point?.amount
+    val latestDate = state.estimate?.wholesaleSourceDates?.maxOrNull()
+    if (currentPoint != null && latestDate != null) {
+        val previousPoint = state.estimateHistory
+            .asSequence()
+            .filter { it.point?.amount != null }
+            .sortedWith(
+                compareByDescending<Estimate> { it.wholesaleSourceDates.maxOrNull() }
+                    .thenByDescending { it.calculatedAt },
+            )
+            .firstOrNull {
+                val date = it.wholesaleSourceDates.maxOrNull()
+                date != null && date < latestDate
+            }
+            ?.point
+            ?.amount
+        if (previousPoint != null && previousPoint > BigDecimal.ZERO) {
+            return currentPoint
+                .subtract(previousPoint)
+                .divide(previousPoint, 4, RoundingMode.HALF_UP)
+                .multiply(BigDecimal("100"))
+        }
+    }
+    val orderedTrend = state.trendPoints
+        .filter { point ->
+            val avg = point.averageNtdPerKg
+            avg != null && avg > BigDecimal.ZERO
+        }
+        .sortedByDescending { it.date }
+    if (orderedTrend.size >= 2) {
+        val latest = requireNotNull(orderedTrend[0].averageNtdPerKg)
+        val previous = requireNotNull(orderedTrend[1].averageNtdPerKg)
+        return latest
+            .subtract(previous)
+            .divide(previous, 4, RoundingMode.HALF_UP)
+            .multiply(BigDecimal("100"))
+    }
+    return null
+}
+
+private val CalibrationTuneIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "CalibrationTune",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        // Top slider track & knob
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2.2f,
+            strokeLineCap = StrokeCap.Round,
+        ) {
+            moveTo(4f, 7f)
+            lineTo(12f, 7f)
+            moveTo(18f, 7f)
+            lineTo(20f, 7f)
+        }
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2.2f,
+        ) {
+            moveTo(15f, 4.5f)
+            arcToRelative(2.5f, 2.5f, 0f, true, true, 0f, 5f)
+            arcToRelative(2.5f, 2.5f, 0f, true, true, 0f, -5f)
+        }
+        // Bottom slider track & knob
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2.2f,
+            strokeLineCap = StrokeCap.Round,
+        ) {
+            moveTo(4f, 17f)
+            lineTo(6f, 17f)
+            moveTo(12f, 17f)
+            lineTo(20f, 17f)
+        }
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2.2f,
+        ) {
+            moveTo(9f, 14.5f)
+            arcToRelative(2.5f, 2.5f, 0f, true, true, 0f, 5f)
+            arcToRelative(2.5f, 2.5f, 0f, true, true, 0f, -5f)
+        }
+    }.build()
 }

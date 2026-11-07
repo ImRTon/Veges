@@ -126,15 +126,17 @@ class RoomDetailRepository @Inject constructor(
         ) {
             return null
         }
-        val average = EstimationMath.weightedAverage(
+        // Same volume-weighted median as the market reference, so the chart and the headline
+        // price are not skewed by a premium minority variety.
+        val average = EstimationMath.weightedMedian(
             map { requireNotNull(it.averagePrice) to requireNotNull(it.volume) },
         ) ?: return null
         val lower = takeIf { all { row -> row.lowerPrice != null } }?.let {
             EstimationMath.weightedAverage(map { requireNotNull(it.lowerPrice) to requireNotNull(it.volume) })
-        }
+        }?.min(average)
         val upper = takeIf { all { row -> row.upperPrice != null } }?.let {
             EstimationMath.weightedAverage(map { requireNotNull(it.upperPrice) to requireNotNull(it.volume) })
-        }
+        }?.max(average)
         return TrendPoint(
             date = date,
             basis = basis,

@@ -56,9 +56,9 @@ class VegetableVariantPriceDialogSemanticsTest {
         composeRule.onNodeWithText("高麗菜各品種參考價").assertIsDisplayed()
         composeRule.onNodeWithText("台北合併・元 / 台斤").assertIsDisplayed()
         composeRule.onNodeWithText("初秋").assertIsDisplayed()
-        composeRule.onNodeWithText("32.50").assertIsDisplayed()
+        composeRule.onNodeWithText("34.25").assertIsDisplayed()
         composeRule.onNodeWithText("改良種").assertIsDisplayed()
-        composeRule.onNodeWithText("46.91").assertIsDisplayed()
+        composeRule.onNodeWithText("47.22").assertIsDisplayed()
         composeRule.onNodeWithText("其他").assertIsDisplayed()
         composeRule.onNodeWithText("目前無行情").assertIsDisplayed()
         composeRule.onNode(hasText("—") and hasAnyAncestor(isDialog())).assertIsDisplayed()
@@ -104,12 +104,12 @@ class VegetableVariantPriceDialogSemanticsTest {
         }
         openPrices()
         composeRule.onNodeWithText("台北一・元 / 台斤").assertIsDisplayed()
-        composeRule.onNodeWithText("32.50").assertIsDisplayed()
+        composeRule.onNodeWithText("34.25").assertIsDisplayed()
         composeRule.onNodeWithText("關閉").performClick()
         composeRule.onNodeWithText("台北二").performScrollTo().performClick()
         openPrices()
         composeRule.onNodeWithText("台北二・元 / 台斤").assertIsDisplayed()
-        composeRule.onNodeWithText("40.00").assertIsDisplayed()
+        composeRule.onNodeWithText("41.00").assertIsDisplayed()
     }
 
     @Test
@@ -127,7 +127,7 @@ class VegetableVariantPriceDialogSemanticsTest {
         openPrices()
         composeRule.onNodeWithText("台北合併・元 / 台斤").assertIsDisplayed()
         composeRule.onNodeWithText("目前無品種行情").assertIsDisplayed()
-        composeRule.onAllNodesWithText("32.50").assertCountEquals(0)
+        composeRule.onAllNodesWithText("34.25").assertCountEquals(0)
     }
 
     @Test
@@ -136,7 +136,7 @@ class VegetableVariantPriceDialogSemanticsTest {
         openPrices()
         composeRule.onNodeWithTag("variant-price-list").performScrollToNode(hasText("品種 20"))
         composeRule.onNodeWithText("品種 20").assertIsDisplayed()
-        composeRule.onNodeWithText("40.00").assertIsDisplayed()
+        composeRule.onNodeWithText("41.00").assertIsDisplayed()
         composeRule.onNodeWithText("關閉").assertIsDisplayed()
     }
 
