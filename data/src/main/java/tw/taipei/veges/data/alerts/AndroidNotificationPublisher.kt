@@ -53,7 +53,7 @@ class AndroidLocalNotificationPublisher @Inject constructor(
                     android.content.Intent(
                         android.content.Intent.ACTION_VIEW,
                         notification.deepLink.toUri(),
-                    ),
+                    ).setPackage(context.packageName),
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
                 ),
             )

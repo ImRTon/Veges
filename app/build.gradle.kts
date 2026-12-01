@@ -29,6 +29,14 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+
+        create("performance") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".performance"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            isProfileable = true
+        }
     }
 
     buildFeatures { compose = true }

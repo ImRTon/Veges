@@ -59,6 +59,12 @@ App 裡的「市場參考價」是用批發價推估的零售價，方便你和�
 # 編譯 Debug
 .\gradlew.bat :app:assembleDebug
 
+# 編譯效能版 APK
+.\gradlew.bat :app:assemblePerformance
+
+# 安裝效能版到已連線的裝置
+.\gradlew.bat :app:installPerformance
+
 # 單元測試
 .\gradlew.bat test
 
@@ -70,6 +76,8 @@ App 裡的「市場參考價」是用批發價推估的零售價，方便你和�
 ```
 
 Instrumentation tests 需要模擬器或實機。發行流程見 [RELEASE_RUNBOOK.md](RELEASE_RUNBOOK.md)。
+
+在 Android Studio 的 **Build Variants** 將 `app` 切到 `performance`，即可用 **Run** 啟動「台北蔬果價（效能版）」。效能版沿用 Release 的程式碼最佳化與資源縮減，關閉偵錯並支援 Android Studio Profiler。它可與 Debug 並存，使用各自的本機資料。
 
 ### 模組
 
