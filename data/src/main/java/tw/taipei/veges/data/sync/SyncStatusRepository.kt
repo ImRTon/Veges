@@ -37,10 +37,12 @@ class SyncStatusRepository @Inject constructor(
 
     private val mutablePriceRefresh = MutableStateFlow(PriceRefresh())
     val priceRefresh: StateFlow<PriceRefresh> = mutablePriceRefresh.asStateFlow()
-    private var sourceDateBeforeRefresh: LocalDate? = null
+    private var estimateDateBeforeRefresh: LocalDate? = null
 
     suspend fun recordStarted(kind: PriceRefreshKind = PriceRefreshKind.LATEST) {
-        sourceDateBeforeRefresh = database.sourceDao().latestValidObservationDate()
+        if (kind != PriceRefreshKind.LATEST) return
+        estimateDateBeforeRefresh = database.estimateDao().latestValidSourceDate()
+            ?: database.sourceDao().latestValidObservationDate()
         mutablePriceRefresh.value = mutablePriceRefresh.value.copy(
             isRunning = true,
             stage = PriceRefreshStage.PREPARING,
@@ -50,21 +52,29 @@ class SyncStatusRepository @Inject constructor(
         )
     }
 
-    fun recordProgress(stage: PriceRefreshStage, fraction: Float) {
+    fun recordProgress(
+        stage: PriceRefreshStage,
+        fraction: Float,
+        kind: PriceRefreshKind = PriceRefreshKind.LATEST,
+    ) {
+        if (kind != PriceRefreshKind.LATEST) return
         mutablePriceRefresh.value = mutablePriceRefresh.value.copy(
             isRunning = true,
             stage = stage,
             fraction = fraction.coerceIn(0f, 0.99f),
+            kind = kind,
             outcome = null,
         )
     }
 
-    suspend fun refreshFromDatabase() {
+    suspend fun refreshFromDatabase(kind: PriceRefreshKind = PriceRefreshKind.LATEST) {
         val sourceDao = database.sourceDao()
         val now = clock.instant()
         val lastSuccessful = sourceDao.latestSuccessfulRefresh()
+        val latestObservationDate = sourceDao.latestValidObservationDate()
+        val latestEstimateDate = database.estimateDao().latestValidSourceDate()
         mutableStatus.value = SyncStatus(
-            latestValidSourceDate = sourceDao.latestValidObservationDate(),
+            latestValidSourceDate = latestObservationDate,
             wholesaleFreshness = when {
                 lastSuccessful == null -> Freshness.UNKNOWN
                 Duration.between(lastSuccessful, now) <= CURRENT_AFTER -> Freshness.CURRENT
@@ -74,14 +84,17 @@ class SyncStatusRepository @Inject constructor(
             lastAttemptedRefresh = sourceDao.latestAttemptedRefresh(),
             lastFailure = null,
         )
+        if (kind != PriceRefreshKind.LATEST) return
+        val effectiveLatestDate = latestEstimateDate ?: latestObservationDate
         val previousRefresh = mutablePriceRefresh.value
         mutablePriceRefresh.value = previousRefresh.copy(
             isRunning = false,
             stage = PriceRefreshStage.SAVING,
             fraction = 1f,
+            kind = kind,
             completionVersion = previousRefresh.completionVersion + 1,
-            outcome = if (mutableStatus.value.latestValidSourceDate?.isAfter(
-                    sourceDateBeforeRefresh ?: LocalDate.MIN,
+            outcome = if (effectiveLatestDate?.isAfter(
+                    estimateDateBeforeRefresh ?: LocalDate.MIN,
                 ) == true
             ) PriceRefreshOutcome.NEW_DATE else PriceRefreshOutcome.SAME_DATE,
         )
@@ -97,10 +110,12 @@ class SyncStatusRepository @Inject constructor(
             lastAttemptedRefresh = at,
             lastFailure = UnavailableReason.FAILED_REFRESH,
         )
+        val effectiveKind = kind ?: mutablePriceRefresh.value.kind
+        if (effectiveKind != PriceRefreshKind.LATEST) return
         val previousRefresh = mutablePriceRefresh.value
         mutablePriceRefresh.value = previousRefresh.copy(
             isRunning = false,
-            kind = kind ?: previousRefresh.kind,
+            kind = effectiveKind,
             completionVersion = previousRefresh.completionVersion + 1,
             outcome = PriceRefreshOutcome.FAILED,
         )

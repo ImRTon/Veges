@@ -4,16 +4,15 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import tw.taipei.veges.data.local.VegesDatabase
+import tw.taipei.veges.data.local.EstimateEntity
 import tw.taipei.veges.data.local.TaxonomyConceptWithDetails
+import tw.taipei.veges.data.local.VegesDatabase
 import tw.taipei.veges.data.sync.SyncScheduler
-import tw.taipei.veges.domain.Estimate
+import tw.taipei.veges.data.sync.SyncStatusRepository
 import tw.taipei.veges.domain.HomeItem
 import tw.taipei.veges.domain.HomeRepository
 import tw.taipei.veges.domain.PriceRefresh
-import tw.taipei.veges.domain.ProduceConcept
 import tw.taipei.veges.domain.UnavailableReason
-import tw.taipei.veges.data.sync.SyncStatusRepository
 
 class RoomHomeRepository @Inject constructor(
     private val database: VegesDatabase,
@@ -28,8 +27,10 @@ class RoomHomeRepository @Inject constructor(
         val estimateByConcept = estimates
             .groupBy { it.conceptId }
             .mapValues { (_, rows) ->
-                rows.sortedWith(compareByDescending<tw.taipei.veges.data.local.EstimateEntity> { it.sourceDate }
-                    .thenByDescending { it.calculatedAt })
+                rows.sortedWith(
+                    compareByDescending<EstimateEntity> { it.sourceDate }
+                        .thenByDescending { it.calculatedAt },
+                )
             }
         concepts.map { conceptEntity ->
             val concept = TaxonomyConceptWithDetails(
@@ -38,10 +39,15 @@ class RoomHomeRepository @Inject constructor(
                 variants = emptyList(),
             ).toDomain()
             val ordered = estimateByConcept[conceptEntity.stableId].orEmpty()
-            val latestEntity = ordered.firstOrNull()
+            val latestEntity = selectPreferredLatestEstimate(ordered)
             val latest = latestEntity?.toDomain()
             val previous = latestEntity?.let { current ->
-                ordered.firstOrNull { it.basis == current.basis && it.sourceDate < current.sourceDate }
+                ordered.firstOrNull {
+                    it.basis == current.basis &&
+                        it.sourceDate < current.sourceDate &&
+                        it.pointValue != null &&
+                        it.unavailableReason == null
+                }
             }?.toDomain()
             HomeItem(
                 concept = concept,

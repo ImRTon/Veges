@@ -10,7 +10,7 @@ class BundledTaxonomyChecksumTest {
         val raw = File("src/main/assets/taxonomy/candidate-taxonomy.json").readText()
 
         assertEquals(
-            "df8e74f9c76891e0f35485c9dfc602958b840fa575ccf8f9434746c97e45b9e2",
+            "e844edc2fd77e75dd860525cb847e8a1aaadf8f1c9d524ffe25406d7c07d13ea",
             computeBundledTaxonomyChecksum(raw),
         )
     }

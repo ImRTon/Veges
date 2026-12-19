@@ -16,6 +16,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import tw.taipei.veges.designsystem.VegesTheme
 import tw.taipei.veges.domain.PriceRefresh
+import tw.taipei.veges.domain.PriceRefreshKind
+import tw.taipei.veges.domain.PriceRefreshStage
 import tw.taipei.veges.home.HomeScreen
 import tw.taipei.veges.home.HomeUiState
 
@@ -89,5 +91,32 @@ class PriceRefreshProgressSemanticsTest {
         composeRule.waitForIdle()
         pullFromList()
         assertEquals(2, refreshCount)
+    }
+
+    @Test
+    fun homeShowsProgressBannerAndPercentWhileLatestRefreshRuns() {
+        composeRule.setContent {
+            VegesTheme {
+                HomeScreen(
+                    state = HomeUiState(
+                        latestPriceDate = LocalDate.parse("2026-09-28"),
+                        manualRefreshPending = false,
+                        priceRefresh = PriceRefresh(
+                            isRunning = true,
+                            stage = PriceRefreshStage.LATEST_PRICES,
+                            fraction = 0.4f,
+                            kind = PriceRefreshKind.LATEST,
+                        ),
+                    ),
+                    onBrowseCatalog = {},
+                    onRefresh = {},
+                    onDeclinerLookbackSelected = {},
+                    onConceptSelected = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("下載台北批發最新行情… 40%").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("正在更新行情").assertIsDisplayed()
     }
 }

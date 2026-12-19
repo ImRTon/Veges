@@ -1,16 +1,18 @@
 package tw.taipei.veges.data.repository
 
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import tw.taipei.veges.data.local.ConceptMarketObservation
-import tw.taipei.veges.data.local.VegesDatabase
 import tw.taipei.veges.data.local.EstimateEntity
-import tw.taipei.veges.domain.MarketItem
-import tw.taipei.veges.domain.MarketHistoryPoint
+import tw.taipei.veges.data.local.VegesDatabase
 import tw.taipei.veges.domain.MarketBasis
+import tw.taipei.veges.domain.MarketHistoryPoint
+import tw.taipei.veges.domain.MarketItem
 import tw.taipei.veges.domain.PriceUnit
 import tw.taipei.veges.domain.ProduceCategory
 import tw.taipei.veges.domain.ProduceConcept
@@ -19,6 +21,7 @@ import tw.taipei.veges.domain.ScaledPrice
 
 class RoomProduceRepository @Inject constructor(
     private val database: VegesDatabase,
+    private val clock: Clock,
 ) : ProduceRepository {
     override fun search(query: String): Flow<List<ProduceConcept>> {
         val normalized = normalizeSearchQuery(query)
@@ -37,7 +40,10 @@ class RoomProduceRepository @Inject constructor(
     override fun observeMarket(category: ProduceCategory): Flow<List<MarketItem>> = combine(
         database.taxonomyDao().observePublished(category),
         database.estimateDao().observePublishedHistory(category),
-        database.sourceDao().observeConceptMarketHistory(category),
+        database.sourceDao().observeConceptMarketHistory(
+            category = category,
+            from = LocalDate.now(clock).minusDays(MARKET_HISTORY_LOOKBACK_DAYS),
+        ),
     ) { concepts, estimates, observations ->
         val historyByConcept = estimates.groupBy(EstimateEntity::conceptId)
         val wholesaleByConcept = observations
@@ -47,13 +53,7 @@ class RoomProduceRepository @Inject constructor(
             val concept = details.toDomain()
             val ordered = historyByConcept[concept.id.value].orEmpty()
                 .distinctBy { it.basis to it.sourceDate }
-            val latestEntity = ordered.maxWithOrNull(
-                compareBy<EstimateEntity>(
-                    EstimateEntity::sourceDate,
-                    { it.basis.marketPriority() },
-                    EstimateEntity::calculatedAt,
-                ),
-            )
+            val latestEntity = selectPreferredLatestEstimate(ordered)
             val latest = latestEntity?.toDomain()
             val comparable = latestEntity?.let { current ->
                 ordered.filter {
@@ -98,12 +98,10 @@ class RoomProduceRepository @Inject constructor(
             )
         }
     }
-}
 
-private fun MarketBasis.marketPriority(): Int = when (this) {
-    MarketBasis.TAIPEI_COMBINED -> 2
-    MarketBasis.TAIPEI_FIRST -> 1
-    MarketBasis.TAIPEI_SECOND -> 0
+    private companion object {
+        const val MARKET_HISTORY_LOOKBACK_DAYS = 90L
+    }
 }
 
 internal data class CompleteConceptMarketObservation(

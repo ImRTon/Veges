@@ -167,7 +167,10 @@ class HomeViewModel @Inject constructor(
             predictionEligibleCount = market.predictionEligibleCount,
             priceRefresh = priceRefresh,
             manualRefreshPending = manualPending,
-            latestPriceDate = market.latestPriceDate ?: orderedTracked.latestTrackedPriceDate(),
+            latestPriceDate = listOfNotNull(
+                market.latestPriceDate,
+                orderedTracked.latestTrackedPriceDate(),
+            ).maxOrNull(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -183,6 +186,9 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             repository.observePriceRefresh().collect { refresh ->
                 val requestedAfter = manualRefreshAfterVersion ?: return@collect
+                if (refresh.isRunning && refresh.kind == PriceRefreshKind.LATEST) {
+                    scheduleManualRefreshStallTimeout()
+                }
                 if (!refresh.isRunning && refresh.kind == PriceRefreshKind.LATEST &&
                     refresh.completionVersion > requestedAfter
                 ) {
@@ -200,15 +206,7 @@ class HomeViewModel @Inject constructor(
         if (manualRefreshAfterVersion != null) return
         manualRefreshAfterVersion = repository.observePriceRefresh().value.completionVersion
         manualRefreshPending.value = true
-        manualRefreshTimeoutJob?.cancel()
-        manualRefreshTimeoutJob = viewModelScope.launch {
-            delay(MANUAL_REFRESH_WAIT_LIMIT_MILLIS)
-            if (manualRefreshAfterVersion != null) {
-                manualRefreshAfterVersion = null
-                manualRefreshPending.value = false
-                refreshNotices.send(PriceRefreshOutcome.FAILED)
-            }
-        }
+        scheduleManualRefreshStallTimeout()
         viewModelScope.launch {
             val enqueued = try {
                 repository.requestRefresh()
@@ -225,6 +223,18 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { marketShockRepository.refresh() }
     }
 
+    private fun scheduleManualRefreshStallTimeout() {
+        manualRefreshTimeoutJob?.cancel()
+        manualRefreshTimeoutJob = viewModelScope.launch {
+            delay(MANUAL_REFRESH_WAIT_LIMIT_MILLIS)
+            if (manualRefreshAfterVersion != null) {
+                manualRefreshAfterVersion = null
+                manualRefreshPending.value = false
+                refreshNotices.send(PriceRefreshOutcome.FAILED)
+            }
+        }
+    }
+
     fun setDeclinerLookbackDays(value: Int) {
         if (value in DECLINER_LOOKBACK_OPTIONS) {
             declinerLookbackDays.value = value
@@ -234,6 +244,7 @@ class HomeViewModel @Inject constructor(
     fun moveTrackedItem(draggedConceptId: String, targetConceptId: String) {
         val currentTracked = state.value.tracked
         val reorderedIds = currentTracked
+            .orderedBySavedIds(savedOrder.value)
             .map { it.concept.id.value }
             .move(draggedConceptId, targetConceptId)
             ?: return

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "taxonomyVersion": "launch-all-produce-fruit-2026-07-29",
-  "artifactChecksum": "df8e74f9c76891e0f35485c9dfc602958b840fa575ccf8f9434746c97e45b9e2",
+  "taxonomyVersion": "launch-all-produce-2026-12-19",
+  "artifactChecksum": "e844edc2fd77e75dd860525cb847e8a1aaadf8f1c9d524ffe25406d7c07d13ea",
   "review": {
     "status": "APPROVED",
     "reviewedAt": "2026-07-29",
@@ -3295,7 +3295,11 @@
         "LC6",
         "包心白-進口",
         "LC9",
-        "白菜"
+        "白菜",
+        "包心白菜-進口 其他",
+        "LC90",
+        "包心白菜-進口 包頭蓮",
+        "LC93"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
@@ -3354,53 +3358,30 @@
           "commodityCode": "LC9",
           "officialName": "包心白-進口",
           "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "LC90",
+          "officialName": "包心白菜-進口 其他",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LC90",
+          "officialName": "包心白菜-進口 其他",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "LC93",
+          "officialName": "包心白菜-進口 包頭蓮 ",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LC93",
+          "officialName": "包心白菜-進口 包頭蓮 ",
+          "market": "TAIPEI_SECOND"
         }
       ],
       "image": {
         "assetPath": "illustrations/catalog/vegetable-napa-cabbage.webp",
-        "generated": true,
-        "disclosure": "AI 生成示意圖，非實物照片。",
-        "reviewedAt": "2026-07-27",
-        "reviewedBy": "project-owner",
-        "reviewStatus": "APPROVED"
-      }
-    },
-    {
-      "stableId": "vegetable.moa.lc90",
-      "householdName": "包心白菜",
-      "aliases": [
-        "包心白菜",
-        "包心白菜-進口 其他",
-        "LC90",
-        "包心白菜-進口 包頭蓮",
-        "LC93"
-      ],
-      "category": "VEGETABLE",
-      "publicationState": "PUBLISHED",
-      "officialMappings": [
-        {
-          "commodityCode": "LC90",
-          "officialName": "包心白菜-進口 其他",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LC90",
-          "officialName": "包心白菜-進口 其他",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LC93",
-          "officialName": "包心白菜-進口 包頭蓮 ",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LC93",
-          "officialName": "包心白菜-進口 包頭蓮 ",
-          "market": "TAIPEI_SECOND"
-        }
-      ],
-      "image": {
-        "assetPath": "illustrations/catalog/vegetable-lc90.webp",
         "generated": true,
         "disclosure": "AI 生成示意圖，非實物照片。",
         "reviewedAt": "2026-07-27",
@@ -3679,10 +3660,6 @@
       "householdName": "大蒜",
       "aliases": [
         "大蒜",
-        "大蒜-軟梗",
-        "SG2",
-        "大蒜-蔥蒜",
-        "SG4",
         "大蒜-蒜頭",
         "SG5",
         "大蒜-蒜仁",
@@ -3690,31 +3667,12 @@
         "大蒜-蒜瓣",
         "SG7",
         "大蒜-進口",
-        "SG9"
+        "SG9",
+        "蒜頭"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
       "officialMappings": [
-        {
-          "commodityCode": "SG2",
-          "officialName": "大蒜-軟梗",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "SG2",
-          "officialName": "大蒜-軟梗",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "SG4",
-          "officialName": "大蒜-蔥蒜",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "SG4",
-          "officialName": "大蒜-蔥蒜",
-          "market": "TAIPEI_SECOND"
-        },
         {
           "commodityCode": "SG5",
           "officialName": "大蒜-蒜頭",
@@ -3960,10 +3918,6 @@
         "FN1",
         "敏豆-粉豆",
         "FN3",
-        "敏豆-翼豆",
-        "FN4",
-        "敏豆-醜豆",
-        "FN5",
         "四季豆"
       ],
       "category": "VEGETABLE",
@@ -3987,26 +3941,6 @@
         {
           "commodityCode": "FN3",
           "officialName": "敏豆-粉豆",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FN4",
-          "officialName": "敏豆-翼豆",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FN4",
-          "officialName": "敏豆-翼豆",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FN5",
-          "officialName": "敏豆-醜豆",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FN5",
-          "officialName": "敏豆-醜豆",
           "market": "TAIPEI_SECOND"
         }
       ],
@@ -4305,8 +4239,6 @@
       "aliases": [
         "油菜",
         "LN1",
-        "油菜-小松菜",
-        "LN2",
         "油菜-油菜花",
         "LN3"
       ],
@@ -4321,16 +4253,6 @@
         {
           "commodityCode": "LN1",
           "officialName": "油菜",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LN2",
-          "officialName": "油菜-小松菜",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LN2",
-          "officialName": "油菜-小松菜",
           "market": "TAIPEI_SECOND"
         },
         {
@@ -4476,9 +4398,7 @@
       "aliases": [
         "海菜",
         "海菜-海帶",
-        "LT2",
-        "海菜-水蓮",
-        "LT3"
+        "LT2"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
@@ -4492,7 +4412,30 @@
           "commodityCode": "LT2",
           "officialName": "海菜-海帶",
           "market": "TAIPEI_SECOND"
-        },
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-lt2.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-07-27",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.lt3",
+      "householdName": "水蓮",
+      "aliases": [
+        "水蓮",
+        "海菜-水蓮",
+        "LT3",
+        "野蓮",
+        "水蓮菜"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
         {
           "commodityCode": "LT3",
           "officialName": "海菜-水蓮",
@@ -4505,10 +4448,10 @@
         }
       ],
       "image": {
-        "assetPath": "illustrations/catalog/vegetable-lt2.webp",
+        "assetPath": "illustrations/catalog/vegetable-lt3.webp",
         "generated": true,
         "disclosure": "AI 生成示意圖，非實物照片。",
-        "reviewedAt": "2026-07-27",
+        "reviewedAt": "2026-12-19",
         "reviewedBy": "project-owner",
         "reviewStatus": "APPROVED"
       }
@@ -4685,10 +4628,6 @@
         "FY2",
         "玉米-超甜白",
         "FY3",
-        "玉米-玉米筍",
-        "FY4",
-        "玉米-玉米筍 帶殼",
-        "FY41",
         "玉米-糯米黑",
         "FY5",
         "玉米-甜軟殼",
@@ -4702,9 +4641,7 @@
         "玉米-進口 其他",
         "FY90",
         "玉米-進口 白玉米",
-        "FY91",
-        "玉米-進口 玉米筍",
-        "FY94"
+        "FY91"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
@@ -4747,26 +4684,6 @@
         {
           "commodityCode": "FY3",
           "officialName": "玉米-超甜白",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FY4",
-          "officialName": "玉米-玉米筍",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FY4",
-          "officialName": "玉米-玉米筍",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FY41",
-          "officialName": "玉米-玉米筍 帶殼",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FY41",
-          "officialName": "玉米-玉米筍 帶殼",
           "market": "TAIPEI_SECOND"
         },
         {
@@ -4828,16 +4745,6 @@
           "commodityCode": "FY91",
           "officialName": "玉米-進口 白玉米",
           "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FY94",
-          "officialName": "玉米-進口 玉米筍",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FY94",
-          "officialName": "玉米-進口 玉米筍",
-          "market": "TAIPEI_SECOND"
         }
       ],
       "image": {
@@ -5194,8 +5101,6 @@
         "FK41",
         "甜椒-彩色種 黃色",
         "FK42",
-        "甜椒-青椒",
-        "FK5",
         "甜椒-水果彩椒",
         "FK6",
         "甜椒-進口",
@@ -5204,8 +5109,7 @@
         "FK90",
         "甜椒-進口 彩色種",
         "FK94",
-        "彩椒",
-        "青椒"
+        "彩椒"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
@@ -5263,16 +5167,6 @@
         {
           "commodityCode": "FK42",
           "officialName": "甜椒-彩色種 黃色",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FK5",
-          "officialName": "甜椒-青椒",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FK5",
-          "officialName": "甜椒-青椒",
           "market": "TAIPEI_SECOND"
         },
         {
@@ -6260,10 +6154,6 @@
         "芹菜",
         "芹菜-白梗",
         "LG2",
-        "芹菜-西洋芹菜",
-        "LG3",
-        "芹菜-山芹菜",
-        "LG4",
         "芹菜-芹菜管",
         "LG5",
         "芹菜-水耕",
@@ -6282,26 +6172,6 @@
         {
           "commodityCode": "LG2",
           "officialName": "芹菜-白梗",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LG3",
-          "officialName": "芹菜-西洋芹菜",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LG3",
-          "officialName": "芹菜-西洋芹菜",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LG4",
-          "officialName": "芹菜-山芹菜",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LG4",
-          "officialName": "芹菜-山芹菜",
           "market": "TAIPEI_SECOND"
         },
         {
@@ -7167,18 +7037,8 @@
         "萵苣菜",
         "萵苣菜-其他",
         "LI0",
-        "萵苣菜-廣東菜",
-        "LI1",
-        "萵苣菜-結球萵",
-        "LI2",
         "萵苣菜-本島圓葉",
         "LI3",
-        "萵苣菜-本島尖葉",
-        "LI4",
-        "萵苣菜-油麥菜",
-        "LI5",
-        "萵苣菜-蘿美",
-        "LI6",
         "萵苣菜-紅捲綠捲",
         "LI7",
         "萵苣菜-紅捲",
@@ -7191,14 +7051,6 @@
         "LI9",
         "萵苣菜-進口 其他",
         "LI90",
-        "萵苣菜-進口 廣東萵",
-        "LI91",
-        "萵苣菜-進口 結球萵",
-        "LI92",
-        "萵苣菜-進口 油麥菜",
-        "LI95",
-        "萵苣菜-進口 蘿美",
-        "LI96",
         "萵苣"
       ],
       "category": "VEGETABLE",
@@ -7215,26 +7067,6 @@
           "market": "TAIPEI_SECOND"
         },
         {
-          "commodityCode": "LI1",
-          "officialName": "萵苣菜-廣東菜",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LI1",
-          "officialName": "萵苣菜-廣東菜",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LI2",
-          "officialName": "萵苣菜-結球萵",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LI2",
-          "officialName": "萵苣菜-結球萵",
-          "market": "TAIPEI_SECOND"
-        },
-        {
           "commodityCode": "LI3",
           "officialName": "萵苣菜-本島圓葉",
           "market": "TAIPEI_FIRST"
@@ -7242,36 +7074,6 @@
         {
           "commodityCode": "LI3",
           "officialName": "萵苣菜-本島圓葉",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LI4",
-          "officialName": "萵苣菜-本島尖葉",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LI4",
-          "officialName": "萵苣菜-本島尖葉",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LI5",
-          "officialName": "萵苣菜-油麥菜",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LI5",
-          "officialName": "萵苣菜-油麥菜",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LI6",
-          "officialName": "萵苣菜-蘿美",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LI6",
-          "officialName": "萵苣菜-蘿美",
           "market": "TAIPEI_SECOND"
         },
         {
@@ -7332,46 +7134,6 @@
         {
           "commodityCode": "LI90",
           "officialName": "萵苣菜-進口 其他",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LI91",
-          "officialName": "萵苣菜-進口 廣東萵",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LI91",
-          "officialName": "萵苣菜-進口 廣東萵",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LI92",
-          "officialName": "萵苣菜-進口 結球萵",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LI92",
-          "officialName": "萵苣菜-進口 結球萵",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LI95",
-          "officialName": "萵苣菜-進口 油麥菜 ",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LI95",
-          "officialName": "萵苣菜-進口 油麥菜 ",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LI96",
-          "officialName": "萵苣菜-進口 蘿美",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LI96",
-          "officialName": "萵苣菜-進口 蘿美",
           "market": "TAIPEI_SECOND"
         }
       ],
@@ -7432,9 +7194,7 @@
       "householdName": "蓮藕",
       "aliases": [
         "蓮藕",
-        "SN1",
-        "蓮藕-蓮子",
-        "SN2"
+        "SN1"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
@@ -7447,16 +7207,6 @@
         {
           "commodityCode": "SN1",
           "officialName": "蓮藕",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "SN2",
-          "officialName": "蓮藕-蓮子",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "SN2",
-          "officialName": "蓮藕-蓮子",
           "market": "TAIPEI_SECOND"
         }
       ],
@@ -7503,13 +7253,13 @@
     },
     {
       "stableId": "vegetable.moa.lx1",
-      "householdName": "蕨菜",
+      "householdName": "過貓",
       "aliases": [
+        "過貓",
+        "過溝菜蕨",
         "蕨菜",
         "蕨菜-過貓",
-        "LX1",
-        "蕨菜-山蘇",
-        "LX2"
+        "LX1"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
@@ -7522,16 +7272,6 @@
         {
           "commodityCode": "LX1",
           "officialName": "蕨菜-過貓",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "LX2",
-          "officialName": "蕨菜-山蘇",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "LX2",
-          "officialName": "蕨菜-山蘇",
           "market": "TAIPEI_SECOND"
         }
       ],
@@ -7614,9 +7354,7 @@
         "薑-粉薑",
         "SP3",
         "薑-竹薑",
-        "SP4",
-        "薑-薑黃",
-        "SP5"
+        "SP4"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
@@ -7670,16 +7408,6 @@
           "commodityCode": "SP4",
           "officialName": "薑-竹薑",
           "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "SP5",
-          "officialName": "薑-薑黃",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "SP5",
-          "officialName": "薑-薑黃",
-          "market": "TAIPEI_SECOND"
         }
       ],
       "image": {
@@ -7703,10 +7431,6 @@
         "SU2",
         "薯蕷-白薯蕷 人參",
         "SU21",
-        "薯蕷-樹薯",
-        "SU3",
-        "薯蕷-粉薯",
-        "SU4",
         "薯蕷-進口",
         "SU9"
       ],
@@ -7742,21 +7466,6 @@
           "commodityCode": "SU21",
           "officialName": "薯蕷-白薯蕷 人參",
           "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "SU3",
-          "officialName": "薯蕷-樹薯",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "SU3",
-          "officialName": "薯蕷-樹薯",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "SU4",
-          "officialName": "薯蕷-粉薯",
-          "market": "TAIPEI_FIRST"
         },
         {
           "commodityCode": "SU9",
@@ -7901,8 +7610,6 @@
         "SA3",
         "蘿蔔-櫻桃",
         "SA4",
-        "蘿蔔-甜菜根",
-        "SA7",
         "蘿蔔-進口",
         "SA9"
       ],
@@ -7932,16 +7639,6 @@
         {
           "commodityCode": "SA4",
           "officialName": "蘿蔔-櫻桃",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "SA7",
-          "officialName": "蘿蔔-甜菜根",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "SA7",
-          "officialName": "蘿蔔-甜菜根",
           "market": "TAIPEI_SECOND"
         },
         {
@@ -8128,8 +7825,6 @@
         "FL1",
         "豌豆-紅花",
         "FL2",
-        "豌豆-豌豆苗",
-        "FL5",
         "豌豆-甜豌豆",
         "FL6",
         "豌豆-進口",
@@ -8152,16 +7847,6 @@
           "commodityCode": "FL2",
           "officialName": "豌豆-紅花",
           "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FL5",
-          "officialName": "豌豆-豌豆苗",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FL5",
-          "officialName": "豌豆-豌豆苗",
-          "market": "TAIPEI_SECOND"
         },
         {
           "commodityCode": "FL6",
@@ -8267,10 +7952,6 @@
         "FV3",
         "辣椒-朝天椒",
         "FV4",
-        "辣椒-青龍",
-        "FV5",
-        "辣椒-糯米椒",
-        "FV6",
         "辣椒-進口",
         "FV9",
         "辣椒-進口 紅小",
@@ -8278,11 +7959,7 @@
         "辣椒-進口 青小",
         "FV92",
         "辣椒-進口 朝天椒",
-        "FV94",
-        "辣椒-進口 青龍",
-        "FV95",
-        "辣椒-進口 糯米椒",
-        "FV96"
+        "FV94"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
@@ -8338,26 +8015,6 @@
           "market": "TAIPEI_SECOND"
         },
         {
-          "commodityCode": "FV5",
-          "officialName": "辣椒-青龍",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FV5",
-          "officialName": "辣椒-青龍",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FV6",
-          "officialName": "辣椒-糯米椒",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FV6",
-          "officialName": "辣椒-糯米椒",
-          "market": "TAIPEI_SECOND"
-        },
-        {
           "commodityCode": "FV9",
           "officialName": "辣椒-進口",
           "market": "TAIPEI_FIRST"
@@ -8396,21 +8053,6 @@
           "commodityCode": "FV94",
           "officialName": "辣椒-進口 朝天椒",
           "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FV95",
-          "officialName": "辣椒-進口 青龍",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FV95",
-          "officialName": "辣椒-進口 青龍",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FV96",
-          "officialName": "辣椒-進口 糯米椒",
-          "market": "TAIPEI_FIRST"
         }
       ],
       "image": {
@@ -8577,9 +8219,7 @@
       "aliases": [
         "佛手瓜",
         "隼人瓜",
-        "FU1",
-        "隼人瓜-瓜苗",
-        "FU2"
+        "FU1"
       ],
       "category": "VEGETABLE",
       "publicationState": "PUBLISHED",
@@ -8592,16 +8232,6 @@
         {
           "commodityCode": "FU1",
           "officialName": "隼人瓜",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FU2",
-          "officialName": "隼人瓜-瓜苗",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FU2",
-          "officialName": "隼人瓜-瓜苗",
           "market": "TAIPEI_SECOND"
         }
       ],
@@ -8698,8 +8328,6 @@
         "青花菜",
         "青花苔",
         "FR1",
-        "青花苔-青花筍",
-        "FR2",
         "青花苔-進口",
         "FR9",
         "綠花椰菜"
@@ -8715,16 +8343,6 @@
         {
           "commodityCode": "FR1",
           "officialName": "青花苔",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "FR2",
-          "officialName": "青花苔-青花筍",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "FR2",
-          "officialName": "青花苔-青花筍",
           "market": "TAIPEI_SECOND"
         },
         {
@@ -8760,8 +8378,6 @@
         "SE3",
         "青蔥-珠蔥",
         "SE4",
-        "青蔥-紅蔥頭",
-        "SE5",
         "青蔥-粉蔥",
         "SE6",
         "青蔥-進口",
@@ -8806,16 +8422,6 @@
           "market": "TAIPEI_SECOND"
         },
         {
-          "commodityCode": "SE5",
-          "officialName": "青蔥-紅蔥頭",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "SE5",
-          "officialName": "青蔥-紅蔥頭",
-          "market": "TAIPEI_SECOND"
-        },
-        {
           "commodityCode": "SE6",
           "officialName": "青蔥-粉蔥",
           "market": "TAIPEI_FIRST"
@@ -8847,10 +8453,6 @@
         "韭菜",
         "韭菜-白頭",
         "SF1",
-        "韭菜-韭菜黃",
-        "SF2",
-        "韭菜-韭菜花",
-        "SF3",
         "韭菜-青頭",
         "SF4"
       ],
@@ -8865,26 +8467,6 @@
         {
           "commodityCode": "SF1",
           "officialName": "韭菜-白頭",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "SF2",
-          "officialName": "韭菜-韭菜黃",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "SF2",
-          "officialName": "韭菜-韭菜黃",
-          "market": "TAIPEI_SECOND"
-        },
-        {
-          "commodityCode": "SF3",
-          "officialName": "韭菜-韭菜花",
-          "market": "TAIPEI_FIRST"
-        },
-        {
-          "commodityCode": "SF3",
-          "officialName": "韭菜-韭菜花",
           "market": "TAIPEI_SECOND"
         },
         {
@@ -9188,17 +8770,958 @@
         "reviewedBy": "project-owner",
         "reviewStatus": "APPROVED"
       }
+    },
+    {
+      "stableId": "vegetable.moa.fu2",
+      "householdName": "龍鬚菜",
+      "aliases": [
+        "龍鬚菜",
+        "隼人瓜-瓜苗",
+        "FU2",
+        "佛手瓜苗"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "FU2",
+          "officialName": "隼人瓜-瓜苗",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FU2",
+          "officialName": "隼人瓜-瓜苗",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-fu2.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.lx2",
+      "householdName": "山蘇",
+      "aliases": [
+        "山蘇",
+        "蕨菜-山蘇",
+        "LX2",
+        "山蘇菜",
+        "鳥巢蕨"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "LX2",
+          "officialName": "蕨菜-山蘇",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LX2",
+          "officialName": "蕨菜-山蘇",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-lx2.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.fy4",
+      "householdName": "玉米筍",
+      "aliases": [
+        "玉米筍",
+        "玉米-玉米筍",
+        "玉米-玉米筍 帶殼",
+        "玉米-進口 玉米筍",
+        "FY4",
+        "FY41",
+        "FY94"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "FY4",
+          "officialName": "玉米-玉米筍",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FY4",
+          "officialName": "玉米-玉米筍",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "FY41",
+          "officialName": "玉米-玉米筍 帶殼",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FY41",
+          "officialName": "玉米-玉米筍 帶殼",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "FY94",
+          "officialName": "玉米-進口 玉米筍",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FY94",
+          "officialName": "玉米-進口 玉米筍",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-fy4.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.sa7",
+      "householdName": "甜菜根",
+      "aliases": [
+        "甜菜根",
+        "蘿蔔-甜菜根",
+        "SA7",
+        "紅甜菜"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "SA7",
+          "officialName": "蘿蔔-甜菜根",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "SA7",
+          "officialName": "蘿蔔-甜菜根",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-sa7.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.sn2",
+      "householdName": "蓮子",
+      "aliases": [
+        "蓮子",
+        "蓮藕-蓮子",
+        "SN2"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "SN2",
+          "officialName": "蓮藕-蓮子",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "SN2",
+          "officialName": "蓮藕-蓮子",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-sn2.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.se5",
+      "householdName": "紅蔥頭",
+      "aliases": [
+        "紅蔥頭",
+        "青蔥-紅蔥頭",
+        "SE5",
+        "油蔥頭"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "SE5",
+          "officialName": "青蔥-紅蔥頭",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "SE5",
+          "officialName": "青蔥-紅蔥頭",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-se5.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.sp5",
+      "householdName": "薑黃",
+      "aliases": [
+        "薑黃",
+        "薑-薑黃",
+        "SP5",
+        "鬱金"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "SP5",
+          "officialName": "薑-薑黃",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "SP5",
+          "officialName": "薑-薑黃",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-sp5.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.ln2",
+      "householdName": "小松菜",
+      "aliases": [
+        "小松菜",
+        "油菜-小松菜",
+        "LN2",
+        "日本油菜"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "LN2",
+          "officialName": "油菜-小松菜",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LN2",
+          "officialName": "油菜-小松菜",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-ln2.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.sg4",
+      "householdName": "蒜苗",
+      "aliases": [
+        "蒜苗",
+        "大蒜-軟梗",
+        "大蒜-蔥蒜",
+        "SG2",
+        "SG4",
+        "青蒜"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "SG2",
+          "officialName": "大蒜-軟梗",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "SG2",
+          "officialName": "大蒜-軟梗",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "SG4",
+          "officialName": "大蒜-蔥蒜",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "SG4",
+          "officialName": "大蒜-蔥蒜",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-sg4.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.su3",
+      "householdName": "樹薯",
+      "aliases": [
+        "樹薯",
+        "薯蕷-樹薯",
+        "SU3",
+        "木薯"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "SU3",
+          "officialName": "薯蕷-樹薯",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "SU3",
+          "officialName": "薯蕷-樹薯",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-su3.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.su4",
+      "householdName": "粉薯",
+      "aliases": [
+        "粉薯",
+        "薯蕷-粉薯",
+        "SU4",
+        "葛鬱金",
+        "竹芋"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "SU4",
+          "officialName": "薯蕷-粉薯",
+          "market": "TAIPEI_FIRST"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-su4.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.fn4",
+      "householdName": "翼豆",
+      "aliases": [
+        "翼豆",
+        "敏豆-翼豆",
+        "FN4",
+        "楊桃豆",
+        "四角豆"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "FN4",
+          "officialName": "敏豆-翼豆",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FN4",
+          "officialName": "敏豆-翼豆",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-fn4.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.fn5",
+      "householdName": "醜豆",
+      "aliases": [
+        "醜豆",
+        "敏豆-醜豆",
+        "FN5",
+        "扁四季豆"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "FN5",
+          "officialName": "敏豆-醜豆",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FN5",
+          "officialName": "敏豆-醜豆",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-fn5.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.li2",
+      "householdName": "美生菜",
+      "aliases": [
+        "美生菜",
+        "萵苣菜-結球萵",
+        "萵苣菜-進口 結球萵",
+        "LI2",
+        "LI92",
+        "結球萵苣",
+        "結球萵",
+        "西生菜"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "LI2",
+          "officialName": "萵苣菜-結球萵",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LI2",
+          "officialName": "萵苣菜-結球萵",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "LI92",
+          "officialName": "萵苣菜-進口 結球萵",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LI92",
+          "officialName": "萵苣菜-進口 結球萵",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-li2.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.li5",
+      "householdName": "油麥菜",
+      "aliases": [
+        "油麥菜",
+        "萵苣菜-油麥菜",
+        "萵苣菜-進口 油麥菜",
+        "LI5",
+        "LI95"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "LI5",
+          "officialName": "萵苣菜-油麥菜",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LI5",
+          "officialName": "萵苣菜-油麥菜",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "LI95",
+          "officialName": "萵苣菜-進口 油麥菜 ",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LI95",
+          "officialName": "萵苣菜-進口 油麥菜 ",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-li5.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.fv5",
+      "householdName": "糯米椒",
+      "aliases": [
+        "糯米椒",
+        "辣椒-青龍",
+        "辣椒-糯米椒",
+        "辣椒-進口 青龍",
+        "辣椒-進口 糯米椒",
+        "FV5",
+        "FV6",
+        "FV95",
+        "FV96",
+        "青龍椒",
+        "青龍"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "FV5",
+          "officialName": "辣椒-青龍",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FV5",
+          "officialName": "辣椒-青龍",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "FV6",
+          "officialName": "辣椒-糯米椒",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FV6",
+          "officialName": "辣椒-糯米椒",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "FV95",
+          "officialName": "辣椒-進口 青龍",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FV95",
+          "officialName": "辣椒-進口 青龍",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "FV96",
+          "officialName": "辣椒-進口 糯米椒",
+          "market": "TAIPEI_FIRST"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-fv5.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.li1",
+      "householdName": "大陸妹",
+      "aliases": [
+        "大陸妹",
+        "萵苣菜-廣東菜",
+        "萵苣菜-進口 廣東萵",
+        "LI1",
+        "LI91",
+        "福山萵苣",
+        "廣東菜",
+        "廣東萵"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "LI1",
+          "officialName": "萵苣菜-廣東菜",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LI1",
+          "officialName": "萵苣菜-廣東菜",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "LI91",
+          "officialName": "萵苣菜-進口 廣東萵",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LI91",
+          "officialName": "萵苣菜-進口 廣東萵",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-li1.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.li4",
+      "householdName": "A菜",
+      "aliases": [
+        "A菜",
+        "萵苣菜-本島尖葉",
+        "LI4",
+        "尖葉萵苣",
+        "本島尖葉"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "LI4",
+          "officialName": "萵苣菜-本島尖葉",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LI4",
+          "officialName": "萵苣菜-本島尖葉",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-li4.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.li6",
+      "householdName": "蘿美",
+      "aliases": [
+        "蘿美",
+        "萵苣菜-蘿美",
+        "萵苣菜-進口 蘿美",
+        "LI6",
+        "LI96",
+        "蘿蔓",
+        "蘿美生菜",
+        "蘿蔓生菜"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "LI6",
+          "officialName": "萵苣菜-蘿美",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LI6",
+          "officialName": "萵苣菜-蘿美",
+          "market": "TAIPEI_SECOND"
+        },
+        {
+          "commodityCode": "LI96",
+          "officialName": "萵苣菜-進口 蘿美",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LI96",
+          "officialName": "萵苣菜-進口 蘿美",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-li6.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.fk5",
+      "householdName": "青椒",
+      "aliases": [
+        "青椒",
+        "甜椒-青椒",
+        "FK5"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "FK5",
+          "officialName": "甜椒-青椒",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FK5",
+          "officialName": "甜椒-青椒",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-fk5.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.lg3",
+      "householdName": "西洋芹",
+      "aliases": [
+        "西洋芹",
+        "芹菜-西洋芹菜",
+        "LG3",
+        "西芹",
+        "西洋芹菜"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "LG3",
+          "officialName": "芹菜-西洋芹菜",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LG3",
+          "officialName": "芹菜-西洋芹菜",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-lg3.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.lg4",
+      "householdName": "山芹菜",
+      "aliases": [
+        "山芹菜",
+        "芹菜-山芹菜",
+        "LG4",
+        "鴨兒芹"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "LG4",
+          "officialName": "芹菜-山芹菜",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "LG4",
+          "officialName": "芹菜-山芹菜",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-lg4.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.sf2",
+      "householdName": "韭黃",
+      "aliases": [
+        "韭黃",
+        "韭菜-韭菜黃",
+        "SF2",
+        "韭菜黃"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "SF2",
+          "officialName": "韭菜-韭菜黃",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "SF2",
+          "officialName": "韭菜-韭菜黃",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-sf2.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.sf3",
+      "householdName": "韭菜花",
+      "aliases": [
+        "韭菜花",
+        "韭菜-韭菜花",
+        "SF3",
+        "韭花"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "SF3",
+          "officialName": "韭菜-韭菜花",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "SF3",
+          "officialName": "韭菜-韭菜花",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-sf3.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.fl5",
+      "householdName": "豌豆苗",
+      "aliases": [
+        "豌豆苗",
+        "豌豆-豌豆苗",
+        "FL5",
+        "豆苗"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "FL5",
+          "officialName": "豌豆-豌豆苗",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FL5",
+          "officialName": "豌豆-豌豆苗",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-fl5.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
+    },
+    {
+      "stableId": "vegetable.moa.fr2",
+      "householdName": "青花筍",
+      "aliases": [
+        "青花筍",
+        "青花苔-青花筍",
+        "FR2"
+      ],
+      "category": "VEGETABLE",
+      "publicationState": "PUBLISHED",
+      "officialMappings": [
+        {
+          "commodityCode": "FR2",
+          "officialName": "青花苔-青花筍",
+          "market": "TAIPEI_FIRST"
+        },
+        {
+          "commodityCode": "FR2",
+          "officialName": "青花苔-青花筍",
+          "market": "TAIPEI_SECOND"
+        }
+      ],
+      "image": {
+        "assetPath": "illustrations/catalog/vegetable-fr2.webp",
+        "generated": true,
+        "disclosure": "AI 生成示意圖，非實物照片。",
+        "reviewedAt": "2026-12-19",
+        "reviewedBy": "project-owner",
+        "reviewStatus": "APPROVED"
+      }
     }
   ],
   "ambiguitySets": [
-    {
-      "normalizedAlias": "包心白菜",
-      "displayAlias": "包心白菜",
-      "targetConceptIds": [
-        "vegetable.moa.lc90",
-        "vegetable.napa-cabbage"
-      ]
-    },
     {
       "normalizedAlias": "白菜",
       "displayAlias": "白菜",

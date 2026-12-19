@@ -31,8 +31,8 @@ class CatalogAuditTest {
         assertEquals(taxonomy.artifactChecksum, ArtifactCodec.taxonomyChecksum(taxonomy))
         assertEquals(ReviewStatus.APPROVED, taxonomy.review.status)
         assertEquals("codex-image-review", taxonomy.review.reviewedBy)
-        assertEquals(175, taxonomy.concepts.size)
-        assertEquals(120, taxonomy.concepts.count { it.category == tw.taipei.veges.releasetool.artifact.TaxonomyCategory.VEGETABLE })
+        assertEquals(201, taxonomy.concepts.size)
+        assertEquals(146, taxonomy.concepts.count { it.category == tw.taipei.veges.releasetool.artifact.TaxonomyCategory.VEGETABLE })
         assertEquals(55, taxonomy.concepts.count { it.category == tw.taipei.veges.releasetool.artifact.TaxonomyCategory.FRUIT })
         assertTrue(taxonomy.concepts.all { it.publicationState == PublicationState.PUBLISHED })
         assertTrue(taxonomy.concepts.all { it.image.reviewStatus == ReviewStatus.APPROVED })
@@ -42,6 +42,18 @@ class CatalogAuditTest {
         )
         assertTrue(taxonomy.concepts.any { it.householdName == "空心菜" })
         assertTrue(taxonomy.concepts.any { it.householdName == "地瓜葉" })
+        assertEquals(
+            "水蓮",
+            taxonomy.concepts.single { it.stableId == "vegetable.moa.lt3" }.householdName,
+        )
+        assertEquals(
+            setOf("LT2"),
+            taxonomy.concepts.single { it.stableId == "vegetable.moa.lt2" }.officialMappings.map { it.commodityCode }.toSet(),
+        )
+        assertEquals(
+            setOf("LT3"),
+            taxonomy.concepts.single { it.stableId == "vegetable.moa.lt3" }.officialMappings.map { it.commodityCode }.toSet(),
+        )
         assertTrue(taxonomy.ambiguitySets.any { it.normalizedAlias == "白菜" && it.targetConceptIds.size == 3 })
     }
 

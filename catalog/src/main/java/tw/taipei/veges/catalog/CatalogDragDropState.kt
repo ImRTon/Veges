@@ -7,9 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -25,16 +26,18 @@ private fun Any.conceptIdOrNull(): String? =
 internal class CatalogDragDropState(
     private val lazyListState: LazyListState,
     private val coroutineScope: CoroutineScope,
-    private val onMove: (draggedConceptId: String, targetConceptId: String) -> Unit,
+    private val firstDraggableIndex: Int,
+    private val edgeScrollZonePx: Float,
+    private val maxScrollSpeedPxPerSec: Float,
+    private val onMove: (draggedConceptId: String, targetConceptId: String) -> Boolean,
 ) {
     private var draggedItemKey by mutableStateOf<Any?>(null)
-    private var initialItemOffset by mutableFloatStateOf(0f)
-    private var draggedDistance by mutableFloatStateOf(0f)
+    private var currentPointerY by mutableFloatStateOf(0f)
+    private var pointerOffsetInItem = 0f
     private var draggedItemSize = 0
     private var lastKnownDraggedItemOffset by mutableFloatStateOf(0f)
-    private var lastTargetConceptId: String? = null
-    private var lastMoveDirection: Int? = null
-    private var autoScrollBy = 0f
+    private var pendingSwapFromIndex: Int? = null
+    private var autoScrollSpeedPxPerSec = 0f
     private var scrollJob: Job? = null
 
     val isDragging: Boolean
@@ -45,7 +48,7 @@ internal class CatalogDragDropState(
 
     val draggedItemOffset: Float
         get() = draggedItemInfo
-            ?.let { initialItemOffset + draggedDistance - it.offset }
+            ?.let { item -> clampedDesiredTop() - item.offset }
             ?: lastKnownDraggedItemOffset
 
     private val draggedItemInfo: LazyListItemInfo?
@@ -53,99 +56,174 @@ internal class CatalogDragDropState(
             .firstOrNull { it.key == draggedItemKey }
 
     fun onDragStart(pointerY: Float): Boolean {
+        val pointerInContent = pointerY - lazyListState.layoutInfo.beforeContentPadding
         val item = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull {
             it.key.conceptIdOrNull() != null &&
-                pointerY.toInt() in it.offset..(it.offset + it.size)
+                pointerInContent.toInt() in it.offset..(it.offset + it.size)
         } ?: return false
         draggedItemKey = item.key
-        initialItemOffset = item.offset.toFloat()
-        draggedDistance = 0f
         draggedItemSize = item.size
+        pointerOffsetInItem = pointerInContent - item.offset
+        currentPointerY = pointerInContent
         lastKnownDraggedItemOffset = 0f
-        lastTargetConceptId = null
-        lastMoveDirection = null
+        pendingSwapFromIndex = null
         return true
     }
 
-    fun onDrag(deltaY: Float) {
-        draggedDistance += deltaY
+    fun onDrag(pointerY: Float) {
+        if (!isDragging) return
+        currentPointerY = pointerY - lazyListState.layoutInfo.beforeContentPadding
         rememberDraggedItemOffset()
-        moveToItemUnderDraggedCenter()
-
-        val viewportStart = lazyListState.layoutInfo.viewportStartOffset.toFloat()
-        val viewportEnd = lazyListState.layoutInfo.viewportEndOffset.toFloat()
-        val draggedTop = initialItemOffset + draggedDistance
-        val draggedBottom = draggedTop + draggedItemSize
-        val scrollBy = when {
-            draggedTop < viewportStart -> draggedTop - viewportStart
-            draggedBottom > viewportEnd -> draggedBottom - viewportEnd
-            else -> 0f
-        }.coerceIn(-18f, 18f)
-        updateAutoScroll(scrollBy)
+        moveIfNeeded()
+        updateAutoScroll(computeAutoScrollSpeed())
     }
 
-    private fun moveToItemUnderDraggedCenter() {
-        val draggedItem = draggedItemInfo ?: return
-        rememberDraggedItemOffset()
-        val draggedCenter = initialItemOffset + draggedDistance + draggedItemSize / 2f
-        val targetItem = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { candidate ->
-            candidate.key != draggedItem.key &&
-                candidate.key.conceptIdOrNull() != null &&
-                draggedCenter >= candidate.offset &&
-                draggedCenter <= candidate.offset + candidate.size
+    private fun hasMoreDraggableAbove(firstDraggable: LazyListItemInfo?): Boolean {
+        if (!lazyListState.canScrollBackward) return false
+        if (firstDraggable == null) return true
+        return firstDraggable.index > firstDraggableIndex || firstDraggable.offset < 0
+    }
+
+    private fun clampedDesiredTop(): Float {
+        val layoutInfo = lazyListState.layoutInfo
+        val viewportStart = layoutInfo.viewportStartOffset.toFloat()
+        val viewportEnd = layoutInfo.viewportEndOffset.toFloat()
+        val rawDesiredTop = currentPointerY - pointerOffsetInItem
+        val visibleDraggable = layoutInfo.visibleItemsInfo.filter { it.key.conceptIdOrNull() != null }
+        val firstDraggable = visibleDraggable.firstOrNull()
+        val lastDraggable = visibleDraggable.lastOrNull()
+
+        val hasMoreAbove = hasMoreDraggableAbove(firstDraggable)
+        val hasMoreBelow = lazyListState.canScrollForward
+
+        val minTop = if (!hasMoreAbove && firstDraggable != null) {
+            firstDraggable.offset.toFloat()
+        } else {
+            viewportStart - draggedItemSize * 0.15f
         }
-        val draggedId = draggedItem.key.conceptIdOrNull()
-        val targetId = targetItem?.key?.conceptIdOrNull()
-        val moveDirection = targetItem?.index?.compareTo(draggedItem.index)
-        if (
-            draggedId != null &&
-            targetId != null &&
-            (targetId != lastTargetConceptId || moveDirection != lastMoveDirection)
-        ) {
-            lastTargetConceptId = targetId
-            lastMoveDirection = moveDirection
-            onMove(draggedId, targetId)
+        val maxTop = if (!hasMoreBelow && lastDraggable != null) {
+            (lastDraggable.offset + lastDraggable.size - draggedItemSize).toFloat()
+        } else {
+            viewportEnd - draggedItemSize * 0.85f
+        }
+        return if (minTop <= maxTop) {
+            rawDesiredTop.coerceIn(minTop, maxTop)
+        } else {
+            minTop
+        }
+    }
+
+    private fun moveIfNeeded() {
+        val draggedItem = draggedItemInfo ?: return
+        val pendingFrom = pendingSwapFromIndex
+        if (pendingFrom != null) {
+            if (draggedItem.index == pendingFrom) return
+            pendingSwapFromIndex = null
+        }
+
+        val rawCenter = (currentPointerY - pointerOffsetInItem) + draggedItemSize / 2f
+        val visibleDraggable = lazyListState.layoutInfo.visibleItemsInfo
+            .filter { it.key.conceptIdOrNull() != null }
+        if (visibleDraggable.size <= 1) return
+
+        val draggedMidpoint = draggedItem.offset + draggedItem.size / 2f
+        val targetItem = if (rawCenter < draggedMidpoint) {
+            visibleDraggable.lastOrNull { candidate ->
+                candidate.index < draggedItem.index &&
+                    rawCenter < candidate.offset + candidate.size / 2f
+            }
+        } else {
+            visibleDraggable.firstOrNull { candidate ->
+                candidate.index > draggedItem.index &&
+                    rawCenter > candidate.offset + candidate.size / 2f
+            }
+        } ?: return
+
+        val draggedId = draggedItem.key.conceptIdOrNull() ?: return
+        val targetId = targetItem.key.conceptIdOrNull() ?: return
+
+        val anchorIndex = lazyListState.firstVisibleItemIndex
+        val anchorOffset = lazyListState.firstVisibleItemScrollOffset
+        val preserveAnchor = draggedItem.index == anchorIndex || targetItem.index == anchorIndex
+
+        pendingSwapFromIndex = draggedItem.index
+        val moved = onMove(draggedId, targetId)
+        if (!moved) {
+            pendingSwapFromIndex = null
+            return
+        }
+        if (preserveAnchor) {
+            lazyListState.requestScrollToItem(anchorIndex, anchorOffset)
+        }
+    }
+
+    private fun computeAutoScrollSpeed(): Float {
+        val layoutInfo = lazyListState.layoutInfo
+        val viewportStart = layoutInfo.viewportStartOffset.toFloat()
+        val viewportEnd = layoutInfo.viewportEndOffset.toFloat()
+        val viewportHeight = (viewportEnd - viewportStart).coerceAtLeast(1f)
+        val edgeZone = min(edgeScrollZonePx, viewportHeight * 0.22f).coerceAtLeast(1f)
+        val visibleDraggable = layoutInfo.visibleItemsInfo.filter { it.key.conceptIdOrNull() != null }
+        val firstDraggable = visibleDraggable.firstOrNull()
+        val desiredTop = currentPointerY - pointerOffsetInItem
+        val desiredBottom = desiredTop + draggedItemSize
+
+        return when {
+            desiredTop < viewportStart + edgeZone && hasMoreDraggableAbove(firstDraggable) -> {
+                val fraction = ((viewportStart + edgeZone - desiredTop) / edgeZone).coerceIn(0f, 1f)
+                -maxScrollSpeedPxPerSec * fraction * fraction
+            }
+
+            desiredBottom > viewportEnd - edgeZone && lazyListState.canScrollForward -> {
+                val fraction = ((desiredBottom - (viewportEnd - edgeZone)) / edgeZone).coerceIn(0f, 1f)
+                maxScrollSpeedPxPerSec * fraction * fraction
+            }
+
+            else -> 0f
         }
     }
 
     private fun rememberDraggedItemOffset() {
         draggedItemInfo?.let { item ->
-            lastKnownDraggedItemOffset = initialItemOffset + draggedDistance - item.offset
+            lastKnownDraggedItemOffset = clampedDesiredTop() - item.offset
         }
     }
 
-    private fun updateAutoScroll(scrollBy: Float) {
-        autoScrollBy = scrollBy
-        if (scrollBy == 0f) {
+    private fun updateAutoScroll(speedPxPerSec: Float) {
+        autoScrollSpeedPxPerSec = speedPxPerSec
+        if (speedPxPerSec == 0f) {
             scrollJob?.cancel()
             scrollJob = null
         } else if (scrollJob?.isActive != true) {
             scrollJob = coroutineScope.launch {
-                while (isActive && autoScrollBy != 0f) {
-                    val consumed = lazyListState.scrollBy(autoScrollBy)
-                    if (draggedItemInfo == null) {
-                        lastKnownDraggedItemOffset += consumed
-                    } else {
+                var lastFrameTimeNanos = withFrameNanos { it }
+                while (isActive && autoScrollSpeedPxPerSec != 0f) {
+                    val frameTimeNanos = withFrameNanos { it }
+                    val dtSeconds = ((frameTimeNanos - lastFrameTimeNanos) / 1_000_000_000f)
+                        .coerceIn(0f, 0.032f)
+                    lastFrameTimeNanos = frameTimeNanos
+                    val delta = autoScrollSpeedPxPerSec * dtSeconds
+                    if (delta != 0f) {
+                        val consumed = lazyListState.scrollBy(delta)
                         rememberDraggedItemOffset()
+                        moveIfNeeded()
+                        autoScrollSpeedPxPerSec = computeAutoScrollSpeed()
+                        if (consumed == 0f) break
                     }
-                    moveToItemUnderDraggedCenter()
-                    if (consumed == 0f) break
-                    delay(16)
                 }
             }
         }
     }
 
     fun onDragEnd() {
-        autoScrollBy = 0f
+        autoScrollSpeedPxPerSec = 0f
         scrollJob?.cancel()
         scrollJob = null
         draggedItemKey = null
-        initialItemOffset = 0f
-        draggedDistance = 0f
+        currentPointerY = 0f
+        pointerOffsetInItem = 0f
         draggedItemSize = 0
         lastKnownDraggedItemOffset = 0f
-        lastTargetConceptId = null
-        lastMoveDirection = null
+        pendingSwapFromIndex = null
     }
 }

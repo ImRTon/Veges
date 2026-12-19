@@ -1,8 +1,9 @@
 package tw.taipei.veges.catalog
 
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
@@ -34,8 +38,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,11 +50,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,6 +74,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,6 +82,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import tw.taipei.veges.designsystem.ProduceIllustration
 import tw.taipei.veges.designsystem.produceContainerTransform
 import tw.taipei.veges.designsystem.produceSharedIllustration
@@ -262,6 +281,7 @@ fun CatalogScreen(
     modifier: Modifier = Modifier,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
     val sections: List<CatalogSection> = remember(state.category) {
         when (state.category) {
             ProduceCategory.VEGETABLE -> VegetableSection.entries
@@ -269,94 +289,111 @@ fun CatalogScreen(
         }.toList()
     }
     val carouselState = rememberCarouselState { sections.size }
-    val lazyListState = rememberLazyListState()
+    val sectionPagerState = rememberPagerState(pageCount = sections::size)
     val coroutineScope = rememberCoroutineScope()
-    val sectionSwipeState = remember(carouselState, coroutineScope, sections.size) {
-        CatalogSectionSwipeState(carouselState, coroutineScope, sections.size)
+    val sectionSwipeState = remember(sectionPagerState, carouselState, coroutineScope, sections.size) {
+        CatalogSectionSwipeState(sectionPagerState, carouselState, coroutineScope, sections.size)
     }
-    LaunchedEffect(carouselState.currentItem) {
-        sectionSwipeState.syncFromCarousel()
+    val pagerFlingBehavior = PagerDefaults.flingBehavior(
+        state = sectionPagerState,
+        snapAnimationSpec = CatalogSectionSwipeState.SectionSnapAnimationSpec,
+    )
+    LaunchedEffect(sectionPagerState.isScrollInProgress) {
+        sectionSwipeState.onPagerScrollStateChanged(sectionPagerState.isScrollInProgress)
     }
-    val selectedSectionIndex = sectionSwipeState.selectedSectionIndex
-    val selectedSection = sections[selectedSectionIndex]
-    val visibleResults = remember(state.results, state.query, selectedSection) {
-        if (state.query.isNotBlank()) {
-            state.results
-        } else {
-            state.results.filter(selectedSection::contains)
+    LaunchedEffect(carouselState.isScrollInProgress) {
+        sectionSwipeState.onCarouselScrollStateChanged(carouselState.isScrollInProgress)
+    }
+    LaunchedEffect(state.category) {
+        sectionPagerState.scrollToPage(0)
+        carouselState.scrollToItem(0)
+    }
+
+    var isDraggingItem by remember { mutableStateOf(false) }
+    val currentDraggingItem by rememberUpdatedState(isDraggingItem)
+    var headerExpandedHeightPx by remember { mutableFloatStateOf(0f) }
+    var headerCollapsePx by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(state.query.isBlank()) {
+        headerCollapsePx = 0f
+    }
+    val headerNestedScrollConnection = remember(coroutineScope) {
+        object : NestedScrollConnection {
+            private var settleJob: Job? = null
+
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (currentDraggingItem || available.y == 0f || headerExpandedHeightPx <= 0f) {
+                    return Offset.Zero
+                }
+                if (available.y < 0f && headerCollapsePx >= headerExpandedHeightPx) {
+                    return Offset.Zero
+                }
+                if (available.y > 0f && headerCollapsePx <= 0f) {
+                    return Offset.Zero
+                }
+                settleJob?.cancel()
+                val previous = headerCollapsePx
+                headerCollapsePx = (previous - available.y)
+                    .coerceIn(0f, headerExpandedHeightPx)
+                return Offset(x = 0f, y = previous - headerCollapsePx)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (currentDraggingItem || headerExpandedHeightPx <= 0f) return Velocity.Zero
+                if (headerCollapsePx <= 0f || headerCollapsePx >= headerExpandedHeightPx) {
+                    return Velocity.Zero
+                }
+                val target = when {
+                    available.y < -300f -> headerExpandedHeightPx
+                    available.y > 300f -> 0f
+                    headerCollapsePx >= headerExpandedHeightPx / 2f -> headerExpandedHeightPx
+                    else -> 0f
+                }
+                settleJob?.cancel()
+                settleJob = coroutineScope.launch {
+                    animate(
+                        initialValue = headerCollapsePx,
+                        targetValue = target,
+                        animationSpec = CatalogSectionSwipeState.SectionSnapAnimationSpec,
+                    ) { value, _ ->
+                        headerCollapsePx = value.coerceIn(0f, headerExpandedHeightPx)
+                    }
+                }
+                return Velocity.Zero
+            }
         }
     }
-    var dragPreviewIds by remember { mutableStateOf<List<String>?>(null) }
-    LaunchedEffect(state.category, selectedSection, state.query) {
-        dragPreviewIds = null
-    }
-    val displayedResults = remember(visibleResults, dragPreviewIds) {
-        dragPreviewIds?.let(visibleResults::orderedByConceptIds) ?: visibleResults
-    }
-    val canReorder = state.query.isBlank() && visibleResults.size > 1
-    val currentOnMoveItem = rememberUpdatedState(onMoveItem)
-    val previewMoveHandler = rememberUpdatedState<(String, String) -> Unit> { draggedId, targetId ->
-        val currentIds = dragPreviewIds ?: visibleResults.map { it.concept.id.value }
-        currentIds.move(draggedId, targetId)?.let { reorderedIds ->
-            dragPreviewIds = reorderedIds
-            currentOnMoveItem.value(draggedId, targetId)
-        }
-    }
-    val dragDropState = remember(lazyListState, coroutineScope) {
-        CatalogDragDropState(lazyListState, coroutineScope) { draggedId, targetId ->
-            previewMoveHandler.value(draggedId, targetId)
-        }
-    }
-    LaunchedEffect(visibleResults, dragDropState.isDragging, dragPreviewIds) {
-        val persistedIds = visibleResults.map { it.concept.id.value }
-        if (!dragDropState.isDragging && dragPreviewIds == persistedIds) {
-            dragPreviewIds = null
-        }
-    }
-    val hapticFeedback = LocalHapticFeedback.current
-    LaunchedEffect(selectedSection) {
-        if (lazyListState.firstVisibleItemIndex > CatalogResultsHeaderIndex) {
-            lazyListState.scrollToItem(CatalogResultsHeaderIndex)
-        }
-    }
-    LazyColumn(
-        state = lazyListState,
+
+    val preferredCarouselItemWidthPx = with(density) { 252.dp.toPx() }
+    val carouselItemSpacingPx = with(density) { 10.dp.toPx() }
+
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(dragDropState, canReorder) {
-                if (!canReorder) return@pointerInput
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { offset ->
-                        if (dragDropState.onDragStart(offset.y)) {
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                    },
-                    onDrag = { change, dragAmount ->
-                        if (dragDropState.isDragging) {
-                            change.consume()
-                            dragDropState.onDrag(dragAmount.y)
-                        }
-                    },
-                    onDragEnd = dragDropState::onDragEnd,
-                    onDragCancel = dragDropState::onDragEnd,
-                )
-            },
-        contentPadding = PaddingValues(
-            start = 18.dp,
-            top = 18.dp,
-            end = 18.dp,
-            bottom = 32.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .nestedScroll(headerNestedScrollConnection),
     ) {
-        item {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clipToBounds()
+                .collapseFromTop { headerCollapsePx }
+                .onSizeChanged { measuredSize ->
+                    val measuredHeight = measuredSize.height.toFloat()
+                    if (measuredHeight != headerExpandedHeightPx) {
+                        headerExpandedHeightPx = measuredHeight
+                        headerCollapsePx = headerCollapsePx.coerceAtMost(measuredHeight)
+                    }
+                }
+                .padding(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(
                 if (state.category == ProduceCategory.VEGETABLE) "蔬菜市場" else "水果市場",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Black,
             )
-        }
-        item {
             OutlinedTextField(
                 value = state.query,
                 onValueChange = onQueryChange,
@@ -372,115 +409,120 @@ fun CatalogScreen(
                     .fillMaxWidth()
                     .testTag("catalog-search"),
             )
-        }
-        if (state.query.isBlank()) {
-            item {
-                HorizontalMultiBrowseCarousel(
-                    state = carouselState,
-                    preferredItemWidth = 252.dp,
-                    itemSpacing = 10.dp,
-                    contentPadding = PaddingValues(horizontal = 2.dp),
+            if (state.query.isBlank()) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(152.dp),
-                ) { index ->
-                    val section = sections[index]
-                    CategoryCarouselCard(
-                        section = section,
-                        count = state.results.count(section::contains),
-                        modifier = Modifier.maskClip(MaterialTheme.shapes.extraLarge),
-                    )
+                        .nestedScroll(sectionSwipeState.carouselNestedScrollConnection)
+                        .onSizeChanged { size ->
+                            val carouselWidth = size.width.toFloat().coerceAtLeast(1f)
+                            sectionSwipeState.carouselStepPx =
+                                min(preferredCarouselItemWidthPx, carouselWidth) + carouselItemSpacingPx
+                        },
+                ) {
+                    HorizontalMultiBrowseCarousel(
+                        state = carouselState,
+                        preferredItemWidth = 252.dp,
+                        itemSpacing = 10.dp,
+                        contentPadding = PaddingValues(horizontal = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(152.dp),
+                    ) { index ->
+                        val section = sections[index]
+                        CategoryCarouselCard(
+                            section = section,
+                            count = state.results.count(section::contains),
+                            onClick = { sectionSwipeState.animateTo(index) },
+                            modifier = Modifier.maskClip(MaterialTheme.shapes.extraLarge),
+                        )
+                    }
                 }
             }
         }
-        item {
-            Row(
+
+        if (state.query.isNotBlank()) {
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .swipeToChangeSection(
-                        enabled = state.query.isBlank(),
-                        state = sectionSwipeState,
-                    )
-                    .semantics {
-                        customActions = buildList {
-                            sections.getOrNull(selectedSectionIndex - 1)?.let { previous ->
-                                add(
-                                    CustomAccessibilityAction("切到${previous.label}") {
-                                        sectionSwipeState.animateBy(-1)
-                                        true
-                                    },
-                                )
-                            }
-                            sections.getOrNull(selectedSectionIndex + 1)?.let { next ->
-                                add(
-                                    CustomAccessibilityAction("切到${next.label}") {
-                                        sectionSwipeState.animateBy(1)
-                                        true
-                                    },
-                                )
-                            }
-                        }
-                    },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                    .weight(1f),
+                contentPadding = PaddingValues(
+                    start = 18.dp,
+                    top = 0.dp,
+                    end = 18.dp,
+                    bottom = 32.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    when {
-                        state.query.isNotBlank() -> "搜尋結果"
-                        else -> selectedSection.label
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "${visibleResults.size} 項",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (visibleResults.isEmpty()) {
-            item {
-                EmptyCatalogState(
-                    query = state.query,
-                    modifier = Modifier.swipeToChangeSection(
-                        enabled = state.query.isBlank(),
-                        state = sectionSwipeState,
-                    ),
-                )
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "搜尋結果",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "${state.results.size} 項",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (state.results.isEmpty()) {
+                    item {
+                        EmptyCatalogState(query = state.query)
+                    }
+                } else {
+                    itemsIndexed(
+                        items = state.results,
+                        key = { _, item -> catalogItemKey(item.concept.id.value) },
+                    ) { _, item ->
+                        val conceptId = item.concept.id.value
+                        ProduceMarketRow(
+                            item = item,
+                            onClick = { onConceptSelected(conceptId) },
+                            canReorder = false,
+                            isDragging = false,
+                            onMoveUp = null,
+                            onMoveDown = null,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
             }
         } else {
-            itemsIndexed(
-                items = displayedResults,
-                key = { _, item -> catalogItemKey(item.concept.id.value) },
-            ) { index, item ->
-                val conceptId = item.concept.id.value
-                val isDragging = dragDropState.draggedConceptId == conceptId
-                ProduceMarketRow(
-                    item = item,
-                    onClick = { onConceptSelected(conceptId) },
-                    canReorder = canReorder,
-                    isDragging = isDragging,
-                    onMoveUp = displayedResults.getOrNull(index - 1)?.let { previous ->
-                        { previewMoveHandler.value(conceptId, previous.concept.id.value) }
+            HorizontalPager(
+                state = sectionPagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .onSizeChanged { size ->
+                        if (size.width > 0) {
+                            sectionSwipeState.pagerWidthPx = size.width.toFloat()
+                        }
                     },
-                    onMoveDown = displayedResults.getOrNull(index + 1)?.let { next ->
-                        { previewMoveHandler.value(conceptId, next.concept.id.value) }
-                    },
-                    modifier = (if (isDragging) Modifier else Modifier.animateItem())
-                        .swipeToChangeSection(
-                            enabled = state.query.isBlank(),
-                            state = sectionSwipeState,
-                        )
-                        .zIndex(if (isDragging) 1f else 0f)
-                        .graphicsLayer {
-                            if (isDragging) {
-                                translationY = dragDropState.draggedItemOffset
-                                scaleX = 1.02f
-                                scaleY = 1.02f
-                                shadowElevation = 10.dp.toPx()
-                            }
-                        },
+                userScrollEnabled = !isDraggingItem,
+                flingBehavior = pagerFlingBehavior,
+                beyondViewportPageCount = 1,
+                key = { page -> "${state.category.name}:${sections[page].label}" },
+            ) { page ->
+                val pageSection = sections[page]
+                val sectionResults = remember(state.results, pageSection) {
+                    state.results.filter(pageSection::contains)
+                }
+                CatalogSectionPage(
+                    section = pageSection,
+                    previousSectionLabel = sections.getOrNull(page - 1)?.label,
+                    nextSectionLabel = sections.getOrNull(page + 1)?.label,
+                    items = sectionResults,
+                    onConceptSelected = onConceptSelected,
+                    onMoveItem = onMoveItem,
+                    onSwitchSectionBy = sectionSwipeState::animateBy,
+                    onDraggingChanged = { dragging -> isDraggingItem = dragging },
                 )
             }
         }
@@ -513,15 +555,195 @@ fun CatalogScreen(
 }
 
 @Composable
+private fun CatalogSectionPage(
+    section: CatalogSection,
+    previousSectionLabel: String?,
+    nextSectionLabel: String?,
+    items: List<MarketItem>,
+    onConceptSelected: (String) -> Unit,
+    onMoveItem: (draggedConceptId: String, targetConceptId: String) -> Unit,
+    onSwitchSectionBy: (Int) -> Unit,
+    onDraggingChanged: (Boolean) -> Unit,
+) {
+    val lazyListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val hapticFeedback = LocalHapticFeedback.current
+    var dragPreviewIds by remember(section) { mutableStateOf<List<String>?>(null) }
+    val displayedResults = remember(items, dragPreviewIds) {
+        dragPreviewIds?.let(items::orderedByConceptIds) ?: items
+    }
+    val canReorder = items.size > 1
+    val currentOnMoveItem = rememberUpdatedState(onMoveItem)
+    val previewMoveHandler = rememberUpdatedState<(String, String) -> Boolean> { draggedId, targetId ->
+        val currentIds = dragPreviewIds ?: items.map { it.concept.id.value }
+        val reorderedIds = currentIds.move(draggedId, targetId) ?: return@rememberUpdatedState false
+        dragPreviewIds = reorderedIds
+        currentOnMoveItem.value(draggedId, targetId)
+        true
+    }
+    val edgeScrollZonePx = with(density) { 72.dp.toPx() }
+    val maxScrollSpeedPxPerSec = with(density) { 900.dp.toPx() }
+    val dragDropState = remember(lazyListState, coroutineScope, edgeScrollZonePx, maxScrollSpeedPxPerSec) {
+        CatalogDragDropState(
+            lazyListState = lazyListState,
+            coroutineScope = coroutineScope,
+            firstDraggableIndex = 1,
+            edgeScrollZonePx = edgeScrollZonePx,
+            maxScrollSpeedPxPerSec = maxScrollSpeedPxPerSec,
+        ) { draggedId, targetId ->
+            previewMoveHandler.value(draggedId, targetId).also { moved ->
+                if (moved) {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            }
+        }
+    }
+    LaunchedEffect(dragDropState.isDragging) {
+        onDraggingChanged(dragDropState.isDragging)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onDraggingChanged(false) }
+    }
+    LaunchedEffect(items, dragDropState.isDragging, dragPreviewIds) {
+        val persistedIds = items.map { it.concept.id.value }
+        if (!dragDropState.isDragging && dragPreviewIds == persistedIds) {
+            dragPreviewIds = null
+        }
+    }
+    LazyColumn(
+        state = lazyListState,
+        userScrollEnabled = !dragDropState.isDragging,
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(dragDropState, canReorder) {
+                if (!canReorder) return@pointerInput
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { offset ->
+                        if (dragDropState.onDragStart(offset.y)) {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                    },
+                    onDrag = { change, _ ->
+                        if (dragDropState.isDragging) {
+                            change.consume()
+                            dragDropState.onDrag(change.position.y)
+                        }
+                    },
+                    onDragEnd = dragDropState::onDragEnd,
+                    onDragCancel = dragDropState::onDragEnd,
+                )
+            },
+        contentPadding = PaddingValues(
+            start = 18.dp,
+            top = 0.dp,
+            end = 18.dp,
+            bottom = 32.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        customActions = buildList {
+                            previousSectionLabel?.let { previous ->
+                                add(
+                                    CustomAccessibilityAction("切到$previous") {
+                                        onSwitchSectionBy(-1)
+                                        true
+                                    },
+                                )
+                            }
+                            nextSectionLabel?.let { next ->
+                                add(
+                                    CustomAccessibilityAction("切到$next") {
+                                        onSwitchSectionBy(1)
+                                        true
+                                    },
+                                )
+                            }
+                        }
+                    },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    section.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "${items.size} 項",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (items.isEmpty()) {
+            item {
+                EmptyCatalogState(query = "")
+            }
+        } else {
+            itemsIndexed(
+                items = displayedResults,
+                key = { _, item -> catalogItemKey(item.concept.id.value) },
+            ) { index, item ->
+                val conceptId = item.concept.id.value
+                val isDragging = dragDropState.draggedConceptId == conceptId
+                ProduceMarketRow(
+                    item = item,
+                    onClick = { onConceptSelected(conceptId) },
+                    canReorder = canReorder,
+                    isDragging = isDragging,
+                    onMoveUp = displayedResults.getOrNull(index - 1)?.let { previous ->
+                        { previewMoveHandler.value(conceptId, previous.concept.id.value) }
+                    },
+                    onMoveDown = displayedResults.getOrNull(index + 1)?.let { next ->
+                        { previewMoveHandler.value(conceptId, next.concept.id.value) }
+                    },
+                    modifier = (if (isDragging) Modifier else Modifier.animateItem())
+                        .zIndex(if (isDragging) 1f else 0f)
+                        .graphicsLayer {
+                            if (isDragging) {
+                                translationY = dragDropState.draggedItemOffset
+                                scaleX = 1.02f
+                                scaleY = 1.02f
+                                shadowElevation = 10.dp.toPx()
+                            }
+                        },
+                )
+            }
+        }
+    }
+}
+
+private fun Modifier.collapseFromTop(
+    offsetPx: () -> Float,
+): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val offset = offsetPx().roundToInt().coerceIn(0, placeable.height)
+    layout(
+        width = placeable.width,
+        height = placeable.height - offset,
+    ) {
+        placeable.placeRelative(x = 0, y = -offset)
+    }
+}
+
+@Composable
 private fun CategoryCarouselCard(
     section: CatalogSection,
     count: Int,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .clip(MaterialTheme.shapes.extraLarge),
+            .clip(MaterialTheme.shapes.extraLarge)
+            .clickable(onClick = onClick),
     ) {
         ProduceIllustration(
             assetPath = section.assetPath,
@@ -675,42 +897,6 @@ private fun EmptyCatalogState(
         )
     }
 }
-
-private fun Modifier.swipeToChangeSection(
-    enabled: Boolean,
-    state: CatalogSectionSwipeState,
-): Modifier = if (!enabled) {
-    this
-} else {
-    pointerInput(state) {
-        var horizontalDistance = 0f
-        detectHorizontalDragGestures(
-            onDragStart = {
-                horizontalDistance = 0f
-                state.startGesture()
-            },
-            onHorizontalDrag = { change, dragAmount ->
-                change.consume()
-                horizontalDistance += dragAmount
-                state.dragBy(dragAmount)
-            },
-            onDragEnd = {
-                state.finishGesture(
-                    horizontalDistance = horizontalDistance,
-                    threshold = CatalogSectionSwipeThreshold.toPx(),
-                )
-                horizontalDistance = 0f
-            },
-            onDragCancel = {
-                state.cancelGesture()
-                horizontalDistance = 0f
-            },
-        )
-    }
-}
-
-private const val CatalogResultsHeaderIndex = 3
-private val CatalogSectionSwipeThreshold = 56.dp
 
 internal fun sectionSwipeDirection(horizontalDistance: Float, threshold: Float): Int? =
     if (abs(horizontalDistance) < threshold) {

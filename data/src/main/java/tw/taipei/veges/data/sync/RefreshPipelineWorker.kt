@@ -15,10 +15,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import java.time.Clock
-import java.time.Instant
 import tw.taipei.veges.data.alerts.AlertEvaluationCoordinator
 import tw.taipei.veges.data.alerts.NotificationDeliveryCoordinator
 import tw.taipei.veges.domain.PriceRefreshKind
+import tw.taipei.veges.domain.PriceRefreshStage
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -43,14 +43,19 @@ class RefreshPipelineWorker(
     workerParams: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
+        val requestedConceptId = inputData.getString(REQUESTED_CONCEPT_ID_KEY)
+        val catalogHistory = inputData.getBoolean(REQUEST_CATALOG_HISTORY_KEY, false)
+        val kind = if (requestedConceptId != null || catalogHistory) {
+            PriceRefreshKind.HISTORY
+        } else {
+            PriceRefreshKind.LATEST
+        }
         return try {
-            setForeground(createForegroundInfo())
+            runCatching { setForeground(createForegroundInfo()) }
             val dependencies = EntryPointAccessors.fromApplication(
                 applicationContext,
                 RefreshWorkerEntryPoint::class.java,
             )
-            val requestedConceptId = inputData.getString(REQUESTED_CONCEPT_ID_KEY)
-            val catalogHistory = inputData.getBoolean(REQUEST_CATALOG_HISTORY_KEY, false)
             val syncResult = dependencies.syncWorker().run(
                 requestedConceptId = requestedConceptId,
                 catalogHistory = catalogHistory,
@@ -59,13 +64,23 @@ class RefreshPipelineWorker(
 
             val now = dependencies.clock().instant()
             if (syncResult.hasPublishedSourceChanges()) {
-                val estimates = dependencies.estimateRefreshCoordinator().calculateNewEstimates()
+                val statusRepository = dependencies.syncStatusRepository()
+                statusRepository.recordProgress(PriceRefreshStage.ESTIMATING, 0.75f, kind)
+                val estimates = dependencies.estimateRefreshCoordinator().calculateNewEstimates { fraction ->
+                    statusRepository.recordProgress(
+                        stage = PriceRefreshStage.ESTIMATING,
+                        fraction = 0.75f + 0.20f * fraction.coerceIn(0f, 1f),
+                        kind = kind,
+                    )
+                }
+                statusRepository.recordProgress(PriceRefreshStage.SAVING, 0.96f, kind)
                 estimates.forEach { estimate ->
                     dependencies.alertEvaluationCoordinator().evaluate(estimate, now)
                 }
             }
+            dependencies.syncStatusRepository().refreshFromDatabase(kind)
             dependencies.notificationDeliveryCoordinator().deliverPending(now)
-            if (requestedConceptId == null && !catalogHistory) {
+            if (kind == PriceRefreshKind.LATEST) {
                 dependencies.syncScheduler().requestCatalogHistoryBackfill()
             }
             Result.success()
@@ -76,11 +91,7 @@ class RefreshPipelineWorker(
                 EntryPointAccessors.fromApplication(
                     applicationContext,
                     RefreshWorkerEntryPoint::class.java,
-                ).syncStatusRepository().recordFailure(
-                    kind = if (inputData.getString(REQUESTED_CONCEPT_ID_KEY) != null ||
-                        inputData.getBoolean(REQUEST_CATALOG_HISTORY_KEY, false)
-                    ) PriceRefreshKind.HISTORY else PriceRefreshKind.LATEST,
-                )
+                ).syncStatusRepository().recordFailure(kind = kind)
             }
             retryOrFail()
         }

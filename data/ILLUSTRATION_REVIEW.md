@@ -1,10 +1,10 @@
 # Catalog Illustration Review
 
-Reviewed: 2026-07-29
+Reviewed: 2026-12-19
 
 Reviewers: project owner (original vegetable set), `codex-image-review` (fruit expansion)
 
-Decision: all 175 exact release hashes approved for recognizability, botanical plausibility,
+Decision: all 201 exact release hashes approved for recognizability, botanical plausibility,
 distinct produce identity, transparent-background rendering, and package use.
 
 ## Review Criteria
@@ -18,16 +18,16 @@ distinct produce identity, transparent-background rendering, and package use.
 
 ## Approved Release Set
 
-- 175 unique transparent WebP files: 120 vegetable concepts and 55 fruit concepts.
+- 201 unique transparent WebP files: 146 vegetable concepts and 55 fruit concepts.
 - Maximum edge: 512 pixels.
-- Total package size: 5,475,618 bytes.
+- Total package size: 6,388,982 bytes.
 - Largest asset: 88,506 bytes.
 - Duplicate SHA-256 hashes: none.
 - Transparent-corner check: pass for every asset.
 
 The complete concept-to-file list, exact SHA-256 values, dimensions, byte sizes, alpha checks, and
 per-asset approval metadata are recorded in
-`release-tool/audits/2026-07-29-catalog-illustration-audit.json`.
+`release-tool/audits/2026-12-19-catalog-illustration-audit.json`.
 
 The approval applies only to those exact hashes. Replacing, editing, or re-encoding an asset
 requires a new illustration review and updated taxonomy image metadata.

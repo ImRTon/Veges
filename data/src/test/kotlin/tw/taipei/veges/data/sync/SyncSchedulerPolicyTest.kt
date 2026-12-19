@@ -1,6 +1,7 @@
 package tw.taipei.veges.data.sync
 
 import androidx.work.ExistingWorkPolicy
+import androidx.work.WorkInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,6 +11,22 @@ class SyncSchedulerPolicyTest {
     @Test
     fun repeatedManualRefreshKeepsActiveWorkChain() {
         assertEquals(ExistingWorkPolicy.KEEP, MANUAL_REFRESH_WORK_POLICY)
+        assertEquals(
+            ExistingWorkPolicy.KEEP,
+            resolveManualRefreshWorkPolicy(listOf(WorkInfo.State.RUNNING)),
+        )
+    }
+
+    @Test
+    fun manualRefreshReplacesQueuedOrBackedOffLatestWork() {
+        assertEquals(
+            ExistingWorkPolicy.REPLACE,
+            resolveManualRefreshWorkPolicy(listOf(WorkInfo.State.ENQUEUED)),
+        )
+        assertEquals(
+            ExistingWorkPolicy.REPLACE,
+            resolveManualRefreshWorkPolicy(listOf(WorkInfo.State.BLOCKED)),
+        )
     }
 
     @Test

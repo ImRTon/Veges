@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import tw.taipei.veges.data.local.EstimateEntity
 import tw.taipei.veges.domain.Estimate
 import tw.taipei.veges.domain.EstimateDisclosure
+import tw.taipei.veges.domain.MarketBasis
 import tw.taipei.veges.domain.ProduceConceptId
 import tw.taipei.veges.domain.ScaledPrice
 
@@ -56,4 +57,32 @@ fun EstimateEntity.toDomain(): Estimate {
         unavailableReason = unavailableReason,
         disclosure = EstimateDisclosure(disclosureShortTag, disclosureFullLabel),
     )
+}
+
+/**
+ * Selects the headline estimate for list/cover surfaces so it matches the detail screen's
+ * default `TAIPEI_COMBINED` basis whenever a combined estimate exists, falling back to
+ * single-market estimates only if no combined estimate is available.
+ */
+internal fun selectPreferredLatestEstimate(rows: List<EstimateEntity>): EstimateEntity? {
+    if (rows.isEmpty()) return null
+    val validRows = rows.filter { it.pointValue != null && it.unavailableReason == null }
+    val candidates = validRows.ifEmpty { rows }
+    val combined = candidates
+        .filter { it.basis == MarketBasis.TAIPEI_COMBINED }
+        .maxWithOrNull(compareBy(EstimateEntity::sourceDate, EstimateEntity::calculatedAt))
+    if (combined != null) return combined
+    return candidates.maxWithOrNull(
+        compareBy<EstimateEntity>(
+            EstimateEntity::sourceDate,
+            { it.basis.fallbackPriority() },
+            EstimateEntity::calculatedAt,
+        ),
+    )
+}
+
+private fun MarketBasis.fallbackPriority(): Int = when (this) {
+    MarketBasis.TAIPEI_COMBINED -> 2
+    MarketBasis.TAIPEI_FIRST -> 1
+    MarketBasis.TAIPEI_SECOND -> 0
 }

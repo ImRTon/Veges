@@ -187,13 +187,40 @@ object ExhaustiveVegetableTaxonomyGenerator {
 
     private val ALLOWED_MARKETS = setOf("TAIPEI_FIRST", "TAIPEI_SECOND")
     private val ROC_DATE = Regex("\\d{3}\\.\\d{2}\\.\\d{2}")
-    private val REVIEWED_DISTINCT_VARIETY_CODES = setOf("SX0", "SX1", "SX2", "SX3", "SX4")
+    private val REVIEWED_DISTINCT_VARIETY_CODES = setOf(
+        "FK5", "FL5", "FN4", "FN5", "FR2", "FU2",
+        "LG3", "LG4", "LI4", "LN2", "LT3", "LX2",
+        "SA7", "SE5", "SF2", "SF3", "SN2", "SP5", "SU3", "SU4",
+        "SX0", "SX1", "SX2", "SX3", "SX4",
+    )
+    private val REVIEWED_GROUP_OVERRIDES = mapOf(
+        "LC90" to "包心白",
+        "LC93" to "包心白",
+        "FV5" to "辣椒-糯米椒",
+        "FV6" to "辣椒-糯米椒",
+        "FV95" to "辣椒-糯米椒",
+        "FV96" to "辣椒-糯米椒",
+        "FY4" to "玉米-玉米筍",
+        "FY41" to "玉米-玉米筍",
+        "FY94" to "玉米-玉米筍",
+        "SG2" to "大蒜-蒜苗",
+        "SG4" to "大蒜-蒜苗",
+        "LI1" to "萵苣菜-大陸妹",
+        "LI91" to "萵苣菜-大陸妹",
+        "LI2" to "萵苣菜-美生菜",
+        "LI92" to "萵苣菜-美生菜",
+        "LI5" to "萵苣菜-油麥菜",
+        "LI95" to "萵苣菜-油麥菜",
+        "LI6" to "萵苣菜-蘿美",
+        "LI96" to "萵苣菜-蘿美",
+    )
     private fun reviewedGroupingName(variety: VegetableVarietyArtifact): String =
-        if (variety.commodityCode in REVIEWED_DISTINCT_VARIETY_CODES) {
-            variety.officialName.trim()
-        } else {
-            variety.officialName.substringBefore('-').trim()
-        }
+        REVIEWED_GROUP_OVERRIDES[variety.commodityCode]
+            ?: if (variety.commodityCode in REVIEWED_DISTINCT_VARIETY_CODES) {
+                variety.officialName.trim()
+            } else {
+                variety.officialName.substringBefore('-').trim()
+            }
 
     private val LEGACY_BASE_NAMES = mapOf(
         "甘藍" to "vegetable.cabbage",
@@ -218,13 +245,41 @@ object ExhaustiveVegetableTaxonomyGenerator {
         "芽菜類-黃豆芽" to "黃豆芽",
         "芽菜類-豌豆芽" to "豌豆芽",
         "芽菜類-苜蓿芽" to "苜蓿芽",
+        "海菜-水蓮" to "水蓮",
+        "隼人瓜-瓜苗" to "龍鬚菜",
+        "蕨菜" to "過貓",
+        "蕨菜-山蘇" to "山蘇",
+        "玉米-玉米筍" to "玉米筍",
+        "蘿蔔-甜菜根" to "甜菜根",
+        "蓮藕-蓮子" to "蓮子",
+        "青蔥-紅蔥頭" to "紅蔥頭",
+        "薑-薑黃" to "薑黃",
+        "油菜-小松菜" to "小松菜",
+        "大蒜-蒜苗" to "蒜苗",
+        "薯蕷-樹薯" to "樹薯",
+        "薯蕷-粉薯" to "粉薯",
+        "敏豆-翼豆" to "翼豆",
+        "敏豆-醜豆" to "醜豆",
+        "萵苣菜-美生菜" to "美生菜",
+        "萵苣菜-油麥菜" to "油麥菜",
+        "萵苣菜-大陸妹" to "大陸妹",
+        "萵苣菜-本島尖葉" to "A菜",
+        "萵苣菜-蘿美" to "蘿美",
+        "辣椒-糯米椒" to "糯米椒",
+        "甜椒-青椒" to "青椒",
+        "芹菜-西洋芹菜" to "西洋芹",
+        "芹菜-山芹菜" to "山芹菜",
+        "韭菜-韭菜黃" to "韭黃",
+        "韭菜-韭菜花" to "韭菜花",
+        "豌豆-豌豆苗" to "豌豆苗",
+        "青花苔-青花筍" to "青花筍",
     )
     private val REVIEWED_ALIASES = mapOf(
         "胡瓜" to listOf("大黃瓜", "刺瓜"),
         "花胡瓜" to listOf("小黃瓜"),
         "絲瓜" to listOf("菜瓜"),
         "扁蒲" to listOf("蒲仔"),
-        "甜椒" to listOf("彩椒", "青椒"),
+        "甜椒" to listOf("彩椒"),
         "豌豆" to listOf("荷蘭豆"),
         "菜豆" to listOf("豇豆", "長豆"),
         "敏豆" to listOf("四季豆"),
@@ -247,5 +302,6 @@ object ExhaustiveVegetableTaxonomyGenerator {
         "茭白筍" to listOf("美人腿"),
         "荸薺" to listOf("馬蹄"),
         "豆薯" to listOf("涼薯"),
+        "海菜-水蓮" to listOf("野蓮", "水蓮菜"),
     )
 }

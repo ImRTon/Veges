@@ -46,17 +46,18 @@ class TaxonomyBundleImporterTest {
         val second = importer.importAsset(ApplicationProvider.getApplicationContext())
 
         assertEquals(first, second)
-        assertEquals(175, first.importedConcepts)
+        assertEquals(201, first.importedConcepts)
         val vegetables = database.taxonomyDao().observePublished(tw.taipei.veges.domain.ProduceCategory.VEGETABLE)
             .first()
         val fruit = database.taxonomyDao().observePublished(tw.taipei.veges.domain.ProduceCategory.FRUIT)
             .first()
-        assertEquals(120, vegetables.size)
+        assertEquals(146, vegetables.size)
         assertEquals(55, fruit.size)
         assertTrue(vegetables.all { it.concept.published })
         assertTrue(vegetables.any { it.concept.householdName == "空心菜" })
         assertTrue(vegetables.any { it.concept.householdName == "青江菜" })
         assertTrue(vegetables.any { it.concept.householdName == "地瓜葉" })
+        assertTrue(vegetables.any { it.concept.householdName == "水蓮" })
         assertTrue(database.trackingDao().observeIsTracked("vegetable.moa.lp2").first())
     }
 }

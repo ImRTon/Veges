@@ -8,11 +8,12 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tw.taipei.veges.domain.HistoryRefreshRequester
@@ -31,6 +32,7 @@ class SyncScheduler @Inject constructor(
     suspend fun prepareWorkQueue() = withContext(Dispatchers.IO) {
         val queueVersion = preferences.getInt(SYNC_QUEUE_VERSION, 0)
         if (queueVersion < CURRENT_SYNC_QUEUE_VERSION) {
+            workManager.cancelUniqueWork(LEGACY_ONE_TIME_SYNC_QUEUE).result.get()
             workManager.cancelAllWorkByTag(RefreshPipelineWorker::class.java.name).result.get()
             val migrationEditor = preferences.edit()
                 .putInt(SYNC_QUEUE_VERSION, CURRENT_SYNC_QUEUE_VERSION)
@@ -66,7 +68,7 @@ class SyncScheduler @Inject constructor(
         val taxonomyReady = preferences.getBoolean(TAXONOMY_READY, false)
         if (!shouldEnqueueForegroundCatchUp(taxonomyReady, lastRequestedAtMillis, nowMillis)) return
         if (!preferences.edit().putLong(LAST_FOREGROUND_REQUEST_AT, nowMillis).commit()) return
-        enqueueImmediateRefresh()
+        enqueueImmediateRefresh(existingWorkPolicy = ExistingWorkPolicy.KEEP)
     }
 
     fun markTaxonomyReadyAndRequestCatchUp() {
@@ -76,16 +78,12 @@ class SyncScheduler @Inject constructor(
 
     suspend fun requestManualRefresh(): Boolean = withContext(Dispatchers.IO) {
         if (!preferences.getBoolean(TAXONOMY_READY, false)) return@withContext false
-        val pending = workManager.getWorkInfosForUniqueWork(ONE_TIME_SYNC_QUEUE)
+        val pendingStates = workManager.getWorkInfosForUniqueWork(LATEST_SYNC_QUEUE)
             .get()
             .filterNot { it.state.isFinished }
-        val latestAlreadyPending = pending.any { LATEST_WORK_TAG in it.tags }
+            .map { it.state }
         enqueueImmediateRefresh(
-            existingWorkPolicy = if (pending.isNotEmpty() && !latestAlreadyPending) {
-                ExistingWorkPolicy.APPEND_OR_REPLACE
-            } else {
-                MANUAL_REFRESH_WORK_POLICY
-            },
+            existingWorkPolicy = resolveManualRefreshWorkPolicy(pendingStates),
         )
         true
     }
@@ -103,7 +101,7 @@ class SyncScheduler @Inject constructor(
     }
 
     private fun enqueueImmediateRefresh(
-        existingWorkPolicy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
+        existingWorkPolicy: ExistingWorkPolicy = MANUAL_REFRESH_WORK_POLICY,
     ) {
         enqueueOneTimeRefresh(
             requestedConceptId = null,
@@ -129,6 +127,8 @@ class SyncScheduler @Inject constructor(
         catalogHistory: Boolean,
         existingWorkPolicy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
     ) {
+        val isHistoryWork = requestedConceptId != null || catalogHistory
+        val queueName = if (isHistoryWork) HISTORY_SYNC_QUEUE else LATEST_SYNC_QUEUE
         val request = OneTimeWorkRequestBuilder<RefreshPipelineWorker>()
             .apply {
                 when {
@@ -147,7 +147,7 @@ class SyncScheduler @Inject constructor(
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         workManager.enqueueUniqueWork(
-            ONE_TIME_SYNC_QUEUE,
+            queueName,
             existingWorkPolicy,
             request,
         )
@@ -155,15 +155,19 @@ class SyncScheduler @Inject constructor(
 
     fun cancelAllSyncWork() {
         workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
-        workManager.cancelUniqueWork(ONE_TIME_SYNC_QUEUE)
+        workManager.cancelUniqueWork(LATEST_SYNC_QUEUE)
+        workManager.cancelUniqueWork(HISTORY_SYNC_QUEUE)
+        workManager.cancelUniqueWork(LEGACY_ONE_TIME_SYNC_QUEUE)
     }
 
     private companion object {
         const val PERIODIC_WORK_NAME = "veges.periodic-sync"
-        const val ONE_TIME_SYNC_QUEUE = "veges.one-time-sync"
+        const val LEGACY_ONE_TIME_SYNC_QUEUE = "veges.one-time-sync"
+        const val LATEST_SYNC_QUEUE = "veges.latest-sync"
+        const val HISTORY_SYNC_QUEUE = "veges.history-sync"
         const val SCHEDULER_PREFERENCES = "veges.sync-scheduler"
         const val SYNC_QUEUE_VERSION = "sync-queue-version"
-        const val CURRENT_SYNC_QUEUE_VERSION = 2
+        const val CURRENT_SYNC_QUEUE_VERSION = 3
         const val LAST_FOREGROUND_REQUEST_AT = "last-foreground-request-at"
         const val LAST_CATALOG_HISTORY_REQUEST_AT = "last-catalog-history-request-at"
         const val TAXONOMY_READY = "taxonomy-ready"
@@ -182,6 +186,14 @@ internal val MIN_CATALOG_HISTORY_BACKFILL_INTERVAL_MILLIS: Long = TimeUnit.HOURS
 internal val MANUAL_REFRESH_WORK_POLICY: ExistingWorkPolicy = ExistingWorkPolicy.KEEP
 internal const val REQUESTED_CONCEPT_ID_KEY = "requested-concept-id"
 internal const val REQUEST_CATALOG_HISTORY_KEY = "request-catalog-history"
+
+internal fun resolveManualRefreshWorkPolicy(
+    pendingLatestStates: Collection<WorkInfo.State>,
+): ExistingWorkPolicy = when {
+    pendingLatestStates.isEmpty() -> MANUAL_REFRESH_WORK_POLICY
+    WorkInfo.State.RUNNING in pendingLatestStates -> MANUAL_REFRESH_WORK_POLICY
+    else -> ExistingWorkPolicy.REPLACE
+}
 
 internal fun shouldEnqueueForegroundCatchUp(
     taxonomyReady: Boolean,

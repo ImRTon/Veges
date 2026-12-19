@@ -186,6 +186,19 @@ abstract class SourceDao {
     @Query(
         """
         SELECT * FROM source_observations
+        WHERE sourceKind = 'MOA_WHOLESALE'
+          AND state = 'VALID'
+          AND observedOn >= :from
+        ORDER BY observedOn DESC, commodityCode
+        """,
+    )
+    abstract suspend fun validWholesaleObservationsSince(
+        from: LocalDate,
+    ): List<SourceObservationEntity>
+
+    @Query(
+        """
+        SELECT * FROM source_observations
         WHERE commodityCode IN (:commodityCodes)
           AND market = :market
           AND sourceKind = 'MOA_WHOLESALE'
@@ -236,12 +249,14 @@ abstract class SourceDao {
           AND source_observations.volume > 0
           AND taxonomy_concepts.published = 1
           AND taxonomy_concepts.category = :category
+          AND source_observations.observedOn >= :from
         ORDER BY source_observations.observedOn DESC,
                  official_variants.conceptId
         """,
     )
     abstract fun observeConceptMarketHistory(
         category: ProduceCategory,
+        from: LocalDate,
     ): Flow<List<ConceptMarketObservation>>
 
     @Query(
@@ -396,6 +411,14 @@ abstract class EstimateDao {
         """,
     )
     abstract suspend fun latest(conceptId: String, basis: MarketBasis): EstimateEntity?
+
+    @Query(
+        """
+        SELECT MAX(sourceDate) FROM estimates
+        WHERE pointValue IS NOT NULL AND unavailableReason IS NULL
+        """,
+    )
+    abstract suspend fun latestValidSourceDate(): LocalDate?
 
     @Query(
         """

@@ -386,7 +386,9 @@ fun DetailScreen(
                                 }
                             }
                             // 第二列：左邊大價格 + /台斤，右邊真實漲跌，強制單行不換行
-                            val priceText = point?.amount?.toPlainString() ?: "—"
+                            val priceText = point?.amount
+                                ?.setScale(1, RoundingMode.HALF_UP)
+                                ?.toPlainString() ?: "—"
                             val priceFontSize = if (priceText.length >= 6) 34.sp else 40.sp
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

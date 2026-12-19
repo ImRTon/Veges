@@ -1,96 +1,140 @@
 package tw.taipei.veges.catalog
 
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.carousel.CarouselState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 internal class CatalogSectionSwipeState(
-    private val carouselState: CarouselState,
+    val pagerState: PagerState,
+    val carouselState: CarouselState,
     private val coroutineScope: CoroutineScope,
     private val sectionCount: Int,
 ) {
-    var selectedSectionIndex by mutableIntStateOf(carouselState.currentItem.validIndex())
-        private set
+    private enum class Driver { PAGER, CAROUSEL }
 
-    private var gestureStartIndex = selectedSectionIndex
-    private var gestureActive = false
-    private var settling = false
-    private var dragChannel: Channel<Float>? = null
-    private var dragJob: Job? = null
-    private var settleJob: Job? = null
+    private var activeDriver: Driver? = null
+    private var pagerSyncJob: Job? = null
+    private var carouselSettleJob: Job? = null
 
-    fun syncFromCarousel() {
-        if (!gestureActive && !settling) {
-            selectedSectionIndex = carouselState.currentItem.validIndex()
+    var carouselStepPx: Float = 1f
+    var pagerWidthPx: Float = 1f
+
+    val selectedSectionIndex: Int
+        get() = pagerState.currentPage.validIndex()
+
+    val carouselNestedScrollConnection: NestedScrollConnection = object : NestedScrollConnection {
+        override fun onPostScroll(
+            consumed: Offset,
+            available: Offset,
+            source: NestedScrollSource,
+        ): Offset {
+            if (activeDriver == Driver.PAGER || consumed.x == 0f) return Offset.Zero
+            carouselSettleJob?.cancel()
+            activeDriver = Driver.CAROUSEL
+            val stepPx = carouselStepPx.coerceAtLeast(1f)
+            val widthPx = pagerWidthPx.coerceAtLeast(1f)
+            val pagerDelta = -consumed.x * (widthPx / stepPx)
+            pagerState.dispatchRawDelta(pagerDelta)
+            return Offset.Zero
         }
     }
 
-    fun startGesture() {
-        settleJob?.cancel()
-        settleJob = null
-        dragChannel?.close()
-        dragJob?.cancel()
-        settling = false
-        selectedSectionIndex = carouselState.currentItem.validIndex()
-        gestureStartIndex = selectedSectionIndex
-        gestureActive = true
-        val channel = Channel<Float>(Channel.UNLIMITED)
-        dragChannel = channel
-        dragJob = coroutineScope.launch {
-            carouselState.scroll(MutatePriority.UserInput) {
-                for (pointerDeltaX in channel) {
-                    scrollBy(-pointerDeltaX)
+    fun onPagerScrollStateChanged(isScrolling: Boolean) {
+        if (isScrolling) {
+            if (activeDriver == Driver.CAROUSEL) return
+            carouselSettleJob?.cancel()
+            activeDriver = Driver.PAGER
+            if (pagerSyncJob?.isActive == true) return
+            pagerSyncJob = coroutineScope.launch {
+                try {
+                    var lastPosition = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    carouselState.scroll(MutatePriority.PreventUserInput) {
+                        snapshotFlow {
+                            pagerState.currentPage + pagerState.currentPageOffsetFraction
+                        }
+                            .takeWhile { pagerState.isScrollInProgress }
+                            .collect { position ->
+                                val deltaPages = position - lastPosition
+                                lastPosition = position
+                                if (deltaPages != 0f) {
+                                    scrollBy(deltaPages * carouselStepPx.coerceAtLeast(1f))
+                                }
+                            }
+                    }
+                    val target = pagerState.settledPage.validIndex()
+                    carouselState.animateScrollToItem(target)
+                } finally {
+                    if (activeDriver == Driver.PAGER) {
+                        activeDriver = null
+                    }
                 }
             }
         }
     }
 
-    fun dragBy(pointerDeltaX: Float) {
-        if (gestureActive) {
-            dragChannel?.trySend(pointerDeltaX)
+    fun onCarouselScrollStateChanged(isScrolling: Boolean) {
+        if (isScrolling) {
+            if (activeDriver != Driver.PAGER) {
+                carouselSettleJob?.cancel()
+                activeDriver = Driver.CAROUSEL
+            }
+            return
+        }
+        if (activeDriver == Driver.PAGER) return
+        val target = carouselState.currentItem.validIndex()
+        carouselSettleJob?.cancel()
+        carouselSettleJob = coroutineScope.launch {
+            try {
+                if (pagerState.settledPage != target || pagerState.currentPageOffsetFraction != 0f) {
+                    pagerState.animateScrollToPage(
+                        page = target,
+                        animationSpec = SectionSnapAnimationSpec,
+                    )
+                }
+            } finally {
+                if (activeDriver == Driver.CAROUSEL) {
+                    activeDriver = null
+                }
+            }
         }
     }
 
-    fun finishGesture(horizontalDistance: Float, threshold: Float) {
-        if (!gestureActive) return
-        val direction = sectionSwipeDirection(horizontalDistance, threshold) ?: 0
-        settleTo((gestureStartIndex + direction).validIndex())
-    }
-
-    fun cancelGesture() {
-        if (gestureActive) settleTo(gestureStartIndex)
+    fun animateTo(targetIndex: Int) {
+        val clamped = targetIndex.validIndex()
+        carouselSettleJob?.cancel()
+        if (activeDriver == Driver.CAROUSEL) {
+            activeDriver = null
+        }
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(
+                page = clamped,
+                animationSpec = SectionSnapAnimationSpec,
+            )
+        }
     }
 
     fun animateBy(direction: Int) {
-        settleJob?.cancel()
-        gestureActive = false
-        settleTo((selectedSectionIndex + direction).validIndex())
-    }
-
-    private fun settleTo(targetIndex: Int) {
-        gestureActive = false
-        settling = true
-        selectedSectionIndex = targetIndex
-        dragChannel?.close()
-        dragChannel = null
-        val activeDragJob = dragJob
-        dragJob = null
-        settleJob = coroutineScope.launch {
-            activeDragJob?.join()
-            carouselState.animateScrollToItem(targetIndex)
-            carouselState.scrollToItem(targetIndex)
-            settling = false
-            selectedSectionIndex = carouselState.currentItem.validIndex()
-        }
+        animateTo(selectedSectionIndex + direction)
     }
 
     private fun Int.validIndex(): Int = coerceIn(0, (sectionCount - 1).coerceAtLeast(0))
+
+    companion object {
+        val SectionSnapAnimationSpec: AnimationSpec<Float> = spring(
+            dampingRatio = 0.9f,
+            stiffness = 700f,
+        )
+    }
 }

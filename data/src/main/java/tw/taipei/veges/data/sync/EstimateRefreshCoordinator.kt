@@ -25,6 +25,9 @@ import tw.taipei.veges.domain.RuntimeEstimateResult
 
 fun interface EstimateRefreshCoordinator {
     suspend fun calculateNewEstimates(): List<EstimateEntity>
+
+    suspend fun calculateNewEstimates(onProgress: (Float) -> Unit): List<EstimateEntity> =
+        calculateNewEstimates()
 }
 
 class RoomTemporaryFactorEstimateRefreshCoordinator @Inject constructor(
@@ -44,81 +47,92 @@ class RoomTemporaryFactorEstimateRefreshCoordinator @Inject constructor(
         calibrationRepository = EmptyRetailCalibrationRepository,
     )
 
-    override suspend fun calculateNewEstimates(): List<EstimateEntity> {
+    override suspend fun calculateNewEstimates(): List<EstimateEntity> =
+        calculateNewEstimates(onProgress = {})
+
+    override suspend fun calculateNewEstimates(
+        onProgress: (Float) -> Unit,
+    ): List<EstimateEntity> {
         val artifact = artifactLoader.load()
         val registry = EstimatorRegistry(clock = clock)
         val userSamples = calibrationRepository.allReports().map { it.toSample() }
-        val estimates = database.taxonomyDao()
-            .publishedConceptsWithDetails()
-            .flatMap { concept ->
-                val conceptId = ProduceConceptId(concept.concept.stableId)
-                val linearParams = RetailCalibrationRegression.parametersForConcept(
-                    conceptId = conceptId,
-                    category = concept.concept.category,
-                    commodityCodes = concept.variants.map { it.commodityCode },
-                    samples = userSamples,
-                    referenceDate = LocalDate.now(clock),
-                )
-                val conceptArtifact = artifact.copy(
-                    parameters = artifact.parameters + mapOf(
-                        "wholesaleToMarketFactor" to linearParams.slopeK,
-                        "retailFixedMarkupNtdPerTaiJin" to linearParams.interceptC,
-                    ),
-                )
-                val byMarket = loadObservations(concept)
-                MarketBasis.entries.flatMap { basis ->
-                    aggregationsForBasis(basis, byMarket).mapNotNull { input ->
-                        val result = registry.estimate(
-                            artifact = conceptArtifact,
-                            conceptId = conceptId,
-                            basis = basis,
-                            sourceDate = input.sourceDate,
-                            sourceDates = input.rows.map { it.observedOn }.distinct().sorted(),
-                            features = EstimatorFeatureSet(
-                                wholesaleAverageNtdPerKg = input.averageNtdPerKg,
-                                wholesaleLowerNtdPerKg = input.lowerNtdPerKg,
-                                wholesaleUpperNtdPerKg = input.upperNtdPerKg,
-                                transactionVolumeKg = input.volumeKg,
-                                monthOfYear = input.sourceDate.monthValue,
-                                marketBasis = basis,
-                            ),
-                            sourceRetrievedAt = input.rows.minOf { it.retrievedAt },
-                        )
-                        val estimate = (result as? RuntimeEstimateResult.Available)?.estimate
-                            ?: return@mapNotNull null
-                        estimate.toEntity(
-                            estimateId = stableEstimateId(
-                                concept.concept.stableId,
-                                basis,
-                                input.sourceDate,
-                                artifact.modelVersion,
-                            ),
-                            pairedCalibrationPeriods = 0,
-                        )
-                    }
+        val today = LocalDate.now(clock)
+        val concepts = database.taxonomyDao().publishedConceptsWithDetails()
+        val recentObservations = database.sourceDao().validWholesaleObservationsSince(
+            from = today.minusDays(OBSERVATION_LOOKBACK_DAYS),
+        )
+        val observationsByMarketAndCode = recentObservations.groupBy { it.market to it.commodityCode }
+        val totalConcepts = concepts.size.coerceAtLeast(1)
+        val estimates = concepts.flatMapIndexed { index, concept ->
+            val conceptId = ProduceConceptId(concept.concept.stableId)
+            val linearParams = RetailCalibrationRegression.parametersForConcept(
+                conceptId = conceptId,
+                category = concept.concept.category,
+                commodityCodes = concept.variants.map { it.commodityCode },
+                samples = userSamples,
+                referenceDate = today,
+            )
+            val conceptArtifact = artifact.copy(
+                parameters = artifact.parameters + mapOf(
+                    "wholesaleToMarketFactor" to linearParams.slopeK,
+                    "retailFixedMarkupNtdPerTaiJin" to linearParams.interceptC,
+                ),
+            )
+            val byMarket = observationsForConcept(concept, observationsByMarketAndCode)
+            val conceptEstimates = MarketBasis.entries.flatMap { basis ->
+                aggregationsForBasis(basis, byMarket).mapNotNull { input ->
+                    val result = registry.estimate(
+                        artifact = conceptArtifact,
+                        conceptId = conceptId,
+                        basis = basis,
+                        sourceDate = input.sourceDate,
+                        sourceDates = input.rows.map { it.observedOn }.distinct().sorted(),
+                        features = EstimatorFeatureSet(
+                            wholesaleAverageNtdPerKg = input.averageNtdPerKg,
+                            wholesaleLowerNtdPerKg = input.lowerNtdPerKg,
+                            wholesaleUpperNtdPerKg = input.upperNtdPerKg,
+                            transactionVolumeKg = input.volumeKg,
+                            monthOfYear = input.sourceDate.monthValue,
+                            marketBasis = basis,
+                        ),
+                        sourceRetrievedAt = input.rows.minOf { it.retrievedAt },
+                    )
+                    val estimate = (result as? RuntimeEstimateResult.Available)?.estimate
+                        ?: return@mapNotNull null
+                    estimate.toEntity(
+                        estimateId = stableEstimateId(
+                            concept.concept.stableId,
+                            basis,
+                            input.sourceDate,
+                            artifact.modelVersion,
+                        ),
+                        pairedCalibrationPeriods = 0,
+                    )
                 }
             }
+            if ((index + 1) % PROGRESS_REPORT_STEP == 0 || index + 1 == totalConcepts) {
+                onProgress((index + 1).toFloat() / totalConcepts)
+            }
+            conceptEstimates
+        }
         if (estimates.isNotEmpty()) {
             database.estimateDao().replaceEstimates(estimates)
         }
         return estimates
     }
 
-    private suspend fun loadObservations(
+    private fun observationsForConcept(
         concept: TaxonomyConceptWithDetails,
+        observationsByMarketAndCode: Map<Pair<MarketBasis, String>, List<SourceObservationEntity>>,
     ): Map<MarketBasis, List<SourceObservationEntity>> =
         listOf(MarketBasis.TAIPEI_FIRST, MarketBasis.TAIPEI_SECOND).associateWith { market ->
-            val codes = concept.variants
+            concept.variants
                 .asSequence()
                 .filter { it.market == market }
                 .map { it.commodityCode }
                 .distinct()
+                .flatMap { code -> observationsByMarketAndCode[market to code].orEmpty().asSequence() }
                 .toList()
-            if (codes.isEmpty()) {
-                emptyList()
-            } else {
-                database.sourceDao().validWholesaleObservations(codes, market)
-            }
         }
 
     private fun aggregationsForBasis(
@@ -200,6 +214,8 @@ class RoomTemporaryFactorEstimateRefreshCoordinator @Inject constructor(
 
     private companion object {
         const val MAX_ESTIMATE_TRADING_DAYS = 31
+        const val OBSERVATION_LOOKBACK_DAYS = 90L
+        const val PROGRESS_REPORT_STEP = 5
     }
 }
 

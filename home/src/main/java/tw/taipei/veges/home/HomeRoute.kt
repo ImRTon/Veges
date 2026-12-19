@@ -1,5 +1,11 @@
 package tw.taipei.veges.home
 
+import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
@@ -47,6 +53,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -60,6 +67,7 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -89,6 +97,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -127,7 +136,10 @@ import tw.taipei.veges.domain.MarketPriceSurgeOutlook
 import tw.taipei.veges.domain.PriceSurgeReason
 import tw.taipei.veges.domain.PriceSurgeReasonKind
 import tw.taipei.veges.domain.PriceSurgeRiskLevel
+import tw.taipei.veges.domain.PriceRefresh
+import tw.taipei.veges.domain.PriceRefreshKind
 import tw.taipei.veges.domain.PriceRefreshOutcome
+import tw.taipei.veges.domain.PriceRefreshStage
 import tw.taipei.veges.domain.ProduceConcept
 import tw.taipei.veges.domain.averageChangePercent
 import tw.taipei.veges.domain.previousChangePercent
@@ -211,6 +223,7 @@ fun HomeScreen(
     val trackedListState = rememberLazyListState()
     val declinersListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    var isDraggingTracked by remember { mutableStateOf(false) }
     var radarExpandedHeightPx by remember { mutableFloatStateOf(0f) }
     var radarCollapsePx by remember { mutableFloatStateOf(0f) }
     val radarNestedScrollConnection = remember(coroutineScope) {
@@ -258,7 +271,8 @@ fun HomeScreen(
     val density = LocalDensity.current
     val pullThresholdPx = with(density) { 64.dp.toPx() }
     val maxPullPx = with(density) { 96.dp.toPx() }
-    val refreshingLatest = state.manualRefreshPending
+    val refreshingLatest = state.manualRefreshPending ||
+        (state.priceRefresh.isRunning && state.priceRefresh.kind == PriceRefreshKind.LATEST)
     val pullState = remember { mutableFloatStateOf(0f) }
     val currentOnRefresh by rememberUpdatedState(onRefresh)
     val currentRefreshing by rememberUpdatedState(refreshingLatest)
@@ -407,6 +421,19 @@ fun HomeScreen(
                     Icon(Icons.Rounded.Add, contentDescription = "新增追蹤")
                 }
             }
+            AnimatedVisibility(
+                visible = refreshingLatest,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                RefreshProgressBanner(
+                    priceRefresh = state.priceRefresh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 8.dp),
+                )
+            }
             Column(
                 modifier = Modifier
                     .clipToBounds()
@@ -489,6 +516,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
+                userScrollEnabled = !isDraggingTracked,
                 flingBehavior = pagerFlingBehavior,
                 key = HomeTabs::get,
             ) { page ->
@@ -500,6 +528,7 @@ fun HomeScreen(
                         onBrowseCatalog = onBrowseCatalog,
                         onConceptSelected = onConceptSelected,
                         onMoveItem = onMoveTrackedItem,
+                        onDraggingChanged = { isDraggingTracked = it },
                     )
 
                     else -> DeclinersList(
@@ -512,6 +541,81 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RefreshProgressBanner(
+    priceRefresh: PriceRefresh,
+    modifier: Modifier = Modifier,
+) {
+    val determinate = priceRefresh.isRunning && priceRefresh.fraction > 0.05f
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (determinate) priceRefresh.fraction.coerceIn(0f, 1f) else 0f,
+        animationSpec = tween(durationMillis = 240),
+        label = "行情更新進度",
+    )
+    val stageLabel = when {
+        !priceRefresh.isRunning -> "連線取得最新行情…"
+        else -> when (priceRefresh.stage) {
+            PriceRefreshStage.PREPARING -> "連線取得最新行情…"
+            PriceRefreshStage.LATEST_PRICES -> "下載台北批發最新行情…"
+            PriceRefreshStage.ESTIMATING -> "計算最新參考價…"
+            PriceRefreshStage.SAVING -> "套用最新行情…"
+            PriceRefreshStage.HISTORY -> "下載歷史行情…"
+        }
+    }
+    val percentText = if (determinate) {
+        "${(priceRefresh.fraction.coerceIn(0f, 1f) * 100).roundToInt()}%"
+    } else {
+        null
+    }
+    Column(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = if (percentText != null) "$stageLabel $percentText" else stageLabel
+        },
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stageLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (percentText != null) {
+                Text(
+                    text = percentText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        if (determinate) {
+            LinearProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                drawStopIndicator = {},
+            )
+        } else {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
         }
     }
 }
@@ -553,7 +657,7 @@ private fun Modifier.collapseFromTop(
 
 @Composable
 private fun PriceSurgeReasonKind.animationAccent(): Color = when (this) {
-    PriceSurgeReasonKind.TYPHOON -> MaterialTheme.colorScheme.secondary
+    PriceSurgeReasonKind.TYPHOON -> Color(0xFF436B88)
     PriceSurgeReasonKind.HEAVY_RAIN -> Color(0xFF4F8DB8)
     PriceSurgeReasonKind.EXTREME_HEAT -> Color(0xFFE87800)
     PriceSurgeReasonKind.VOLUME_CONTRACTION -> FallingGreen
@@ -625,52 +729,59 @@ private fun AnimatedRiskIcon(
     modifier: Modifier = Modifier,
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val transition = rememberInfiniteTransition(label = "risk-${reason.kind}")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = when (reason.kind) {
-                    PriceSurgeReasonKind.TYPHOON -> 14_000
-                    PriceSurgeReasonKind.HEAVY_RAIN -> 1_600
-                    PriceSurgeReasonKind.EXTREME_HEAT -> 4_200
-                    PriceSurgeReasonKind.VOLUME_CONTRACTION -> 2_800
-                    PriceSurgeReasonKind.PRICE_MOMENTUM -> 2_800
-                    PriceSurgeReasonKind.RECENT_PRICE_ANOMALY -> 3_200
-                },
-                easing = LinearEasing,
+    val context = LocalContext.current
+    val animationsEnabled = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) > 0f
+        }.getOrDefault(true)
+    }
+    val progress = if (animationsEnabled) {
+        val transition = rememberInfiniteTransition(label = "risk-${reason.kind}")
+        val animatedProgress by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = when (reason.kind) {
+                        PriceSurgeReasonKind.TYPHOON -> 9_600
+                        PriceSurgeReasonKind.HEAVY_RAIN -> 1_600
+                        PriceSurgeReasonKind.EXTREME_HEAT -> 4_200
+                        PriceSurgeReasonKind.VOLUME_CONTRACTION -> 2_800
+                        PriceSurgeReasonKind.PRICE_MOMENTUM -> 2_800
+                        PriceSurgeReasonKind.RECENT_PRICE_ANOMALY -> 3_200
+                    },
+                    easing = LinearEasing,
+                ),
+                repeatMode = RepeatMode.Restart,
             ),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "risk-progress",
-    )
+            label = "risk-progress",
+        )
+        animatedProgress
+    } else {
+        0f
+    }
     Surface(
         modifier = modifier.clearAndSetSemantics {
             contentDescription = reason.headline
         },
         shape = RoundedCornerShape(20.dp),
-        color = if (reason.kind == PriceSurgeReasonKind.TYPHOON) {
-            Color.Transparent
-        } else {
-            accent.copy(alpha = 0.105f)
-        },
+        color = accent.copy(alpha = 0.105f),
         contentColor = accent,
-        border = if (reason.kind == PriceSurgeReasonKind.TYPHOON) {
-            null
-        } else {
-            BorderStroke(
-                width = 1.dp,
-                color = accent.copy(alpha = 0.16f),
-            )
-        },
+        border = BorderStroke(
+            width = 1.dp,
+            color = accent.copy(alpha = 0.16f),
+        ),
     ) {
         if (reason.kind == PriceSurgeReasonKind.TYPHOON) {
             TyphoonVortex(
                 rotationProgress = progress,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(2.dp),
+                    .padding(3.dp),
             )
         } else {
             Canvas(
@@ -1150,6 +1261,7 @@ private fun TrackedList(
     onBrowseCatalog: () -> Unit,
     onConceptSelected: (String) -> Unit,
     onMoveItem: (draggedConceptId: String, targetConceptId: String) -> Unit,
+    onDraggingChanged: (Boolean) -> Unit = {},
 ) {
     if (items.isEmpty()) {
         if (isLoaded) {
@@ -1165,19 +1277,38 @@ private fun TrackedList(
     }
     var dragPreviewIds by remember { mutableStateOf<List<String>?>(null) }
     val coroutineScope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val hapticFeedback = LocalHapticFeedback.current
     val canReorder = items.size > 1
     val currentOnMoveItem = rememberUpdatedState(onMoveItem)
-    val previewMoveHandler = rememberUpdatedState<(String, String) -> Unit> { draggedId, targetId ->
+    val previewMoveHandler = rememberUpdatedState<(String, String) -> Boolean> { draggedId, targetId ->
         val currentIds = dragPreviewIds ?: items.map { it.concept.id.value }
-        currentIds.move(draggedId, targetId)?.let { reorderedIds ->
-            dragPreviewIds = reorderedIds
-            currentOnMoveItem.value(draggedId, targetId)
+        val reorderedIds = currentIds.move(draggedId, targetId) ?: return@rememberUpdatedState false
+        dragPreviewIds = reorderedIds
+        currentOnMoveItem.value(draggedId, targetId)
+        true
+    }
+    val edgeScrollZonePx = with(density) { 72.dp.toPx() }
+    val maxScrollSpeedPxPerSec = with(density) { 900.dp.toPx() }
+    val dragDropState = remember(listState, coroutineScope, edgeScrollZonePx, maxScrollSpeedPxPerSec) {
+        HomeDragDropState(
+            lazyListState = listState,
+            coroutineScope = coroutineScope,
+            edgeScrollZonePx = edgeScrollZonePx,
+            maxScrollSpeedPxPerSec = maxScrollSpeedPxPerSec,
+        ) { draggedId, targetId ->
+            previewMoveHandler.value(draggedId, targetId).also { moved ->
+                if (moved) {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            }
         }
     }
-    val dragDropState = remember(listState, coroutineScope) {
-        HomeDragDropState(listState, coroutineScope) { draggedId, targetId ->
-            previewMoveHandler.value(draggedId, targetId)
-        }
+    LaunchedEffect(dragDropState.isDragging) {
+        onDraggingChanged(dragDropState.isDragging)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onDraggingChanged(false) }
     }
     val displayedItems = remember(items, dragPreviewIds) {
         dragPreviewIds?.let { savedIds -> items.orderedBySavedIds(savedIds) } ?: items
@@ -1188,9 +1319,9 @@ private fun TrackedList(
             dragPreviewIds = null
         }
     }
-    val hapticFeedback = LocalHapticFeedback.current
     LazyColumn(
         state = listState,
+        userScrollEnabled = !dragDropState.isDragging,
         contentPadding = PaddingValues(vertical = 8.dp),
         modifier = Modifier
             .fillMaxSize()
@@ -1202,10 +1333,10 @@ private fun TrackedList(
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                     },
-                    onDrag = { change, dragAmount ->
+                    onDrag = { change, _ ->
                         if (dragDropState.isDragging) {
                             change.consume()
-                            dragDropState.onDrag(dragAmount.y)
+                            dragDropState.onDrag(change.position.y)
                         }
                     },
                     onDragEnd = dragDropState::onDragEnd,

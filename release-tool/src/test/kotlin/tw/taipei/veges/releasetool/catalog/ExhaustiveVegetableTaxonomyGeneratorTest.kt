@@ -123,6 +123,27 @@ class ExhaustiveVegetableTaxonomyGeneratorTest {
         )
     }
 
+    @Test
+    fun reviewedWaterSnowflakeRemainsDistinctFromSeaweed() {
+        val artifact = generate(
+            inventory().copy(
+                varieties = listOf(
+                    variety("LT2", "海菜-海帶", 70),
+                    variety("LT3", "海菜-水蓮", 70),
+                ),
+            ),
+        )
+        val vegetables = artifact.concepts.filter { it.category == TaxonomyCategory.VEGETABLE }
+
+        assertEquals(2, vegetables.size)
+        val seaweed = vegetables.single { it.stableId == "vegetable.moa.lt2" }
+        val waterSnowflake = vegetables.single { it.stableId == "vegetable.moa.lt3" }
+        assertEquals("海菜", seaweed.householdName)
+        assertEquals("水蓮", waterSnowflake.householdName)
+        assertTrue(waterSnowflake.aliases.containsAll(listOf("水蓮", "海菜-水蓮", "LT3", "野蓮", "水蓮菜")))
+        assertEquals("illustrations/catalog/vegetable-lt3.webp", waterSnowflake.image.assetPath)
+    }
+
     private fun generate(inventory: VegetableCatalogArtifact): TaxonomyArtifact =
         ExhaustiveVegetableTaxonomyGenerator.generate(
             base = baseTaxonomy(),

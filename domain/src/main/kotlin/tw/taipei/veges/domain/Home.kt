@@ -81,6 +81,7 @@ enum class PriceRefreshStage {
     LATEST_PRICES,
     HISTORY,
     SAVING,
+    ESTIMATING,
 }
 
 enum class PriceRefreshKind {

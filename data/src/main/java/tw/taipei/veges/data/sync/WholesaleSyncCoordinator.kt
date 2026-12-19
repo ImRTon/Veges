@@ -1,17 +1,22 @@
 package tw.taipei.veges.data.sync
 
-import java.time.Instant
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import tw.taipei.veges.data.local.SourceDayStateEntity
 import tw.taipei.veges.data.local.SourceObservationEntity
 import tw.taipei.veges.data.local.SyncRunEntity
 import tw.taipei.veges.data.local.VegesDatabase
 import tw.taipei.veges.data.network.MoaWholesaleClient
 import tw.taipei.veges.data.network.MoaWholesaleHistoryQuery
+import tw.taipei.veges.data.network.MoaWholesaleSnapshot
 import tw.taipei.veges.data.network.WholesaleValidation
 import tw.taipei.veges.data.network.classifySourceDay
 import tw.taipei.veges.data.network.validateWholesale
@@ -75,15 +80,40 @@ class WholesaleSyncCoordinator @Inject constructor(
         val runId = UUID.randomUUID().toString()
         val startedAt = Instant.now(clock)
         return try {
-            val snapshot = if (fetchLatest) {
-                onProgress(PriceRefreshStage.LATEST_PRICES, 0.12f)
-                client.fetch(etag, lastModified).also {
-                    onProgress(PriceRefreshStage.LATEST_PRICES, 0.80f)
+            val today = LocalDate.now(clock)
+            var snapshot: MoaWholesaleSnapshot? = null
+            val latestMarketSnapshots = if (fetchLatest) {
+                onProgress(PriceRefreshStage.LATEST_PRICES, 0.15f)
+                val latestFrom = today.minusDays(LATEST_LOOKBACK_DAYS - 1L)
+                val markets = listOf(MarketBasis.TAIPEI_FIRST, MarketBasis.TAIPEI_SECOND)
+                val completed = AtomicInteger(0)
+                val fetched = coroutineScope {
+                    markets.map { market ->
+                        async {
+                            client.fetchHistory(
+                                MoaWholesaleHistoryQuery(
+                                    from = latestFrom,
+                                    to = today,
+                                    market = market,
+                                ),
+                            ).also {
+                                val done = completed.incrementAndGet()
+                                val progress = 0.15f + 0.47f * done / markets.size
+                                onProgress(PriceRefreshStage.LATEST_PRICES, progress)
+                            }
+                        }
+                    }.awaitAll()
+                }
+                if (fetched.all { it.records.isEmpty() }) {
+                    snapshot = client.fetch(etag, lastModified)
+                    onProgress(PriceRefreshStage.LATEST_PRICES, 0.62f)
+                    emptyList()
+                } else {
+                    fetched
                 }
             } else {
-                null
+                emptyList()
             }
-            val today = LocalDate.now(clock)
             val allPublishedConcepts = database.taxonomyDao().publishedConceptsWithDetails()
             val allowedCodes = allPublishedConcepts
                 .flatMap { it.variants }
@@ -156,7 +186,7 @@ class WholesaleSyncCoordinator @Inject constructor(
 
                 else -> emptyList()
             }
-            if (snapshot == null && historyQueries.isEmpty()) {
+            if (snapshot == null && latestMarketSnapshots.isEmpty() && historyQueries.isEmpty()) {
                 return SyncResult.Published(runId, 0, 0, 0)
             }
             val historySnapshots = historyQueries.mapIndexed { index, query ->
@@ -171,7 +201,8 @@ class WholesaleSyncCoordinator @Inject constructor(
                     )
                 }
             }
-            val historyRecords = historySnapshots.flatMap { it.records }
+            val allHistorySnapshots = latestMarketSnapshots + historySnapshots
+            val historyRecords = allHistorySnapshots.flatMap { it.records }
             if (snapshot?.notModified == true && historyRecords.isEmpty()) {
                 val run = SyncRunEntity(
                     runId = runId,
@@ -189,7 +220,7 @@ class WholesaleSyncCoordinator @Inject constructor(
                 return SyncResult.Published(runId, 0, 0, 0)
             }
             val retrievedAt = listOfNotNull(snapshot?.retrievedAt) +
-                historySnapshots.map { it.retrievedAt }
+                allHistorySnapshots.map { it.retrievedAt }
             val records = (snapshot?.records.orEmpty() + historyRecords)
                 .asSequence()
                 .filter { record ->
@@ -281,7 +312,7 @@ class WholesaleSyncCoordinator @Inject constructor(
                 )
             }
             val dayStates = validDayStates + closureDayStates
-            onProgress(PriceRefreshStage.SAVING, 0.90f)
+            onProgress(PriceRefreshStage.SAVING, 0.68f)
             val run = SyncRunEntity(
                 runId = runId,
                 sourceKind = SourceKind.MOA_WHOLESALE,
@@ -291,12 +322,12 @@ class WholesaleSyncCoordinator @Inject constructor(
                 requestedFrom = backfillFrom.takeIf { historyQueries.isNotEmpty() },
                 requestedTo = backfillTo.takeIf { historyQueries.isNotEmpty() },
                 pagesFetched = (if (snapshot == null || snapshot.notModified) 0 else 1) +
-                    historySnapshots.sumOf { it.pagesFetched },
+                    allHistorySnapshots.sumOf { it.pagesFetched },
                 recordsAccepted = observations.size,
                 diagnostic = null,
             )
             database.sourceDao().publishImport(run, observations, dayStates)
-            onProgress(PriceRefreshStage.SAVING, 0.98f)
+            onProgress(PriceRefreshStage.SAVING, 0.72f)
             SyncResult.Published(runId, observations.size, 0, dayStates.size)
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -336,6 +367,7 @@ class WholesaleSyncCoordinator @Inject constructor(
     private companion object {
         const val HISTORY_DAYS = 365
         const val CATALOG_HISTORY_DAYS = 30L
+        const val LATEST_LOOKBACK_DAYS = 4L
         const val BACKFILL_BOUNDARY_TOLERANCE_DAYS = 14L
     }
 }

@@ -19,14 +19,14 @@ class CatalogIllustrationBudgetTest {
     fun everyCatalogConceptHasOneUniqueOptimizedWebp() {
         val repoRoot = Path.of(requireNotNull(System.getProperty("veges.repoRoot")))
         val auditPath = repoRoot.resolve(
-            "release-tool/audits/2026-07-29-catalog-illustration-audit.json",
+            "release-tool/audits/2026-12-19-catalog-illustration-audit.json",
         )
         val audit = Json.parseToJsonElement(Files.readString(auditPath)).jsonObject
         val assets = audit.getValue("assets").jsonArray
         val actualHashes = mutableSetOf<String>()
         var actualTotalBytes = 0L
 
-        assertEquals(175, assets.size)
+        assertEquals(201, assets.size)
         assertEquals("APPROVED", audit.getValue("status").jsonPrimitive.content)
         assertEquals(
             assets.size,
@@ -39,7 +39,7 @@ class CatalogIllustrationBudgetTest {
             },
         )
         assertEquals(
-            175,
+            201,
             audit.getValue("summary").jsonObject.getValue("approvedAssets").jsonPrimitive.int,
         )
         assertEquals(
@@ -82,6 +82,6 @@ class CatalogIllustrationBudgetTest {
     private companion object {
         const val MAX_EDGE_PIXELS = 512
         const val MAX_ASSET_BYTES = 128 * 1024
-        const val MAX_CATALOG_BYTES = 6 * 1024 * 1024
+        const val MAX_CATALOG_BYTES = 7 * 1024 * 1024
     }
 }
