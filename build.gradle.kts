@@ -35,13 +35,13 @@ val sourceRoots = listOf(
 tasks.register("verifyFormatting") {
     group = "verification"
     description = "Checks tracked source files for stable whitespace and newline formatting."
-    notCompatibleWithConfigurationCache("The task scans source files directly at execution time.")
+
+    val rootDirs = sourceRoots.map(project::file)
 
     doLast {
         val sourceExtensions = setOf("kt", "kts", "xml", "json", "md", "pro")
-        val violations = sourceRoots
+        val violations = rootDirs
             .asSequence()
-            .map { file(it) }
             .filter(File::exists)
             .flatMap { root ->
                 root.walkTopDown()

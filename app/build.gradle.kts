@@ -95,10 +95,11 @@ tasks.register("validateReleaseArtifact") {
     group = "verification"
     description = "Builds and validates the non-empty release APK artifact."
     dependsOn("assembleRelease")
-    notCompatibleWithConfigurationCache("The task inspects the generated APK directly at execution time.")
+
+    val releaseApkDir = layout.buildDirectory.dir("outputs/apk/release")
 
     doLast {
-        val artifacts = layout.buildDirectory.dir("outputs/apk/release").get().asFile
+        val artifacts = releaseApkDir.get().asFile
             .listFiles { file -> file.extension == "apk" }
             .orEmpty()
         check(artifacts.size == 1 && artifacts.single().length() > 0) {

@@ -1,147 +1,344 @@
 package tw.taipei.veges.home
 
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.sqrt
 
-private const val MESH_SIZE = 36
-private const val EYE_RADIUS = 0.12f
-private const val SHEAR_CYCLE_MILLIS = 3_200
-private const val MAX_SHEAR_RADIANS = (80.0 * PI / 180.0).toFloat()
 private const val TAU = (PI * 2.0).toFloat()
+private const val SPIRAL_SEGMENTS = 26
+private const val FILAMENT_SEGMENTS = 16
 
 /**
- * Spins the storm with differential rotation: the eyewall turns faster than the outer rain
- * bands, like a real cyclone. The extra inner twist is applied in two staggered phases that
- * cross-fade, so the spiral keeps its shape instead of winding up over time.
+ * Renders a satellite-style tropical cyclone with true differential counterclockwise rotation:
+ * outer rainbands turn at 1×, the mid cloud deck at 2×, and the inner eyewall at 3×.
  *
- * [rotationProgress] drives one counterclockwise turn of the outer rim per cycle.
+ * Because each concentric band is an integer harmonic of [rotationProgress], the animation loops
+ * seamlessly with no cross-fade ghosting or mesh distortion.
  */
 @Composable
 internal fun TyphoonVortex(
     rotationProgress: Float,
     modifier: Modifier = Modifier,
 ) {
-    val image = ImageBitmap.imageResource(R.drawable.typhoon_material)
-    val mesh = remember(image) { TyphoonMesh(image) }
-    val shearProgress by rememberInfiniteTransition(label = "typhoon-shear").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = SHEAR_CYCLE_MILLIS, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "typhoon-shear-phase",
-    )
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val palette = remember(isDarkTheme) {
+        if (isDarkTheme) DarkTyphoonPalette else LightTyphoonPalette
+    }
+    val renderer = remember { TyphoonRenderer() }
+
     Canvas(modifier = modifier) {
-        mesh.draw(
+        renderer.draw(
             scope = this,
-            rotation = -rotationProgress * TAU,
-            shearPhase = shearProgress,
+            progress = rotationProgress,
+            palette = palette,
         )
     }
 }
 
-private class TyphoonMesh(image: ImageBitmap) {
-    private val bitmap = image.asAndroidBitmap()
-    private val vertexCount = (MESH_SIZE + 1) * (MESH_SIZE + 1)
+private data class TyphoonPalette(
+    val atmosphereCore: Color,
+    val atmosphereMid: Color,
+    val atmosphereEdge: Color,
+    val outerBandInner: Color,
+    val outerBandOuter: Color,
+    val midMistInner: Color,
+    val midMistOuter: Color,
+    val midBandInner: Color,
+    val midBandOuter: Color,
+    val eyewallMist: Color,
+    val eyewallInner: Color,
+    val eyewallOuter: Color,
+    val eyewallGlow: Color,
+    val eyeCenter: Color,
+    val eyeEdge: Color,
+    val filament: Color,
+)
 
-    // Polar coordinates of each mesh vertex relative to the bitmap centre, radius normalised to 1.
-    private val radius = FloatArray(vertexCount)
-    private val angle = FloatArray(vertexCount)
-    private val shearWeight = FloatArray(vertexCount)
+private val LightTyphoonPalette = TyphoonPalette(
+    atmosphereCore = Color(0xFF234B6B).copy(alpha = 0.72f),
+    atmosphereMid = Color(0xFF427399).copy(alpha = 0.30f),
+    atmosphereEdge = Color(0xFF5A8BB0).copy(alpha = 0f),
+    outerBandInner = Color(0xFF8EC0E3).copy(alpha = 0.72f),
+    outerBandOuter = Color(0xFF5A91BA).copy(alpha = 0.14f),
+    midMistInner = Color(0xFFDCEFFB).copy(alpha = 0.45f),
+    midMistOuter = Color(0xFF8ABCE0).copy(alpha = 0.08f),
+    midBandInner = Color(0xFFF6FBFF).copy(alpha = 0.92f),
+    midBandOuter = Color(0xFFA7D2EE).copy(alpha = 0.26f),
+    eyewallMist = Color(0xFFEAF6FF).copy(alpha = 0.52f),
+    eyewallInner = Color(0xFFFFFFFF).copy(alpha = 0.96f),
+    eyewallOuter = Color(0xFFD6ECFA).copy(alpha = 0.34f),
+    eyewallGlow = Color(0xFFEBF7FF).copy(alpha = 0.48f),
+    eyeCenter = Color(0xFF214360).copy(alpha = 0.88f),
+    eyeEdge = Color(0xFF396588).copy(alpha = 0.42f),
+    filament = Color(0xFF467496).copy(alpha = 0.26f),
+)
 
-    private val leadingVertices = FloatArray(vertexCount * 2)
-    private val trailingVertices = FloatArray(vertexCount * 2)
+private val DarkTyphoonPalette = TyphoonPalette(
+    atmosphereCore = Color(0xFF0C1F30).copy(alpha = 0.90f),
+    atmosphereMid = Color(0xFF1D415E).copy(alpha = 0.48f),
+    atmosphereEdge = Color(0xFF2E5B7D).copy(alpha = 0f),
+    outerBandInner = Color(0xFF82BBE0).copy(alpha = 0.64f),
+    outerBandOuter = Color(0xFF457CA3).copy(alpha = 0.12f),
+    midMistInner = Color(0xFFB5DCF5).copy(alpha = 0.36f),
+    midMistOuter = Color(0xFF5A94BC).copy(alpha = 0.06f),
+    midBandInner = Color(0xFFE2F2FC).copy(alpha = 0.90f),
+    midBandOuter = Color(0xFF7CB5DB).copy(alpha = 0.22f),
+    eyewallMist = Color(0xFFCDE8FA).copy(alpha = 0.44f),
+    eyewallInner = Color(0xFFF7FBFF).copy(alpha = 0.96f),
+    eyewallOuter = Color(0xFFB4DCF5).copy(alpha = 0.32f),
+    eyewallGlow = Color(0xFFCDE9FC).copy(alpha = 0.38f),
+    eyeCenter = Color(0xFF0C1B29).copy(alpha = 0.92f),
+    eyeEdge = Color(0xFF214563).copy(alpha = 0.45f),
+    filament = Color(0xFFA0D0EE).copy(alpha = 0.24f),
+)
 
-    private val leadingPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val trailingPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        // Additive blend keeps the cross-fade energy-preserving on premultiplied colours.
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
-    }
+private class TyphoonRenderer {
+    // Reusable buffers to avoid per-frame allocations at 60/120fps.
+    private val ribbonPath = Path()
+    private val filamentPath = Path()
+    private val outerEdgeX = FloatArray(SPIRAL_SEGMENTS + 1)
+    private val outerEdgeY = FloatArray(SPIRAL_SEGMENTS + 1)
+    private val innerEdgeX = FloatArray(SPIRAL_SEGMENTS + 1)
+    private val innerEdgeY = FloatArray(SPIRAL_SEGMENTS + 1)
 
-    init {
-        for (row in 0..MESH_SIZE) {
-            for (column in 0..MESH_SIZE) {
-                val index = row * (MESH_SIZE + 1) + column
-                val x = column.toFloat() / MESH_SIZE * 2f - 1f
-                val y = row.toFloat() / MESH_SIZE * 2f - 1f
-                val r = sqrt(x * x + y * y)
-                radius[index] = r
-                angle[index] = atan2(y, x)
-                val outward = ((r - EYE_RADIUS) / (1f - EYE_RADIUS)).coerceIn(0f, 1f)
-                shearWeight[index] = (1f - outward).pow(1.6f)
-            }
-        }
-    }
-
-    fun draw(scope: DrawScope, rotation: Float, shearPhase: Float) {
-        val side = scope.size.minDimension
-        if (side <= 0f) return
-        val halfSide = side / 2f
-        val centerX = scope.size.width / 2f
-        val centerY = scope.size.height / 2f
-
-        val leadingPhase = shearPhase
-        val trailingPhase = (shearPhase + 0.5f) % 1f
-        fillVertices(leadingVertices, rotation, leadingPhase, centerX, centerY, halfSide)
-        fillVertices(trailingVertices, rotation, trailingPhase, centerX, centerY, halfSide)
-        leadingPaint.alpha = (phaseWeight(leadingPhase) * 255f).toInt()
-        trailingPaint.alpha = 255 - leadingPaint.alpha
-
-        scope.drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            val layer = native.saveLayer(0f, 0f, scope.size.width, scope.size.height, null)
-            native.drawBitmapMesh(
-                bitmap, MESH_SIZE, MESH_SIZE, leadingVertices, 0, null, 0, leadingPaint,
-            )
-            native.drawBitmapMesh(
-                bitmap, MESH_SIZE, MESH_SIZE, trailingVertices, 0, null, 0, trailingPaint,
-            )
-            native.restoreToCount(layer)
-        }
-    }
-
-    private fun fillVertices(
-        target: FloatArray,
-        rotation: Float,
-        phase: Float,
-        centerX: Float,
-        centerY: Float,
-        halfSide: Float,
+    fun draw(
+        scope: DrawScope,
+        progress: Float,
+        palette: TyphoonPalette,
     ) {
-        val shear = (phase - 0.5f) * MAX_SHEAR_RADIANS
-        for (index in 0 until vertexCount) {
-            val theta = angle[index] + rotation - shear * shearWeight[index]
-            val distance = radius[index] * halfSide
-            target[index * 2] = centerX + cos(theta) * distance
-            target[index * 2 + 1] = centerY + sin(theta) * distance
+        val unit = scope.size.minDimension
+        if (unit <= 0f) return
+        val center = Offset(scope.size.width / 2f, scope.size.height / 2f)
+
+        val breath = 1f + sin(progress * TAU) * 0.024f
+        val outerAngle = -progress * TAU
+        val midAngle = -progress * TAU * 2f
+        val innerAngle = -progress * TAU * 3f
+
+        // 1. Soft barometric storm backdrop so cloud bands stay legible on light and dark cards.
+        scope.drawCircle(
+            brush = Brush.radialGradient(
+                0f to palette.atmosphereCore,
+                0.52f to palette.atmosphereMid,
+                1f to palette.atmosphereEdge,
+                center = center,
+                radius = unit * 0.47f * breath,
+            ),
+            radius = unit * 0.47f * breath,
+            center = center,
+        )
+
+        // 2. Outer rainbands (slowest: 1× counterclockwise).
+        val outerBrush = Brush.radialGradient(
+            0.32f to palette.outerBandInner,
+            1f to palette.outerBandOuter,
+            center = center,
+            radius = unit * 0.45f,
+        )
+        repeat(2) { arm ->
+            buildTaperedSpiralRibbon(
+                center = center,
+                startAngle = outerAngle + arm * PI.toFloat() + 0.35f,
+                sweepRadians = 2.75f,
+                innerRadius = unit * 0.195f,
+                outerRadius = unit * 0.44f,
+                maxHalfWidth = unit * 0.056f,
+            )
+            scope.drawPath(path = ribbonPath, brush = outerBrush)
         }
+
+        // 3. Delicate peripheral wind filaments (2× counterclockwise).
+        repeat(3) { index ->
+            drawWindFilament(
+                scope = scope,
+                center = center,
+                startAngle = midAngle + index * (TAU / 3f) + 0.55f,
+                sweepRadians = 0.72f,
+                innerRadius = unit * 0.385f,
+                outerRadius = unit * 0.445f,
+                strokeWidth = unit * 0.013f,
+                color = palette.filament,
+            )
+        }
+
+        // 4. Mid-level spiral cloud deck (medium: 2× counterclockwise) with soft mist halo.
+        val midMistBrush = Brush.radialGradient(
+            0.25f to palette.midMistInner,
+            1f to palette.midMistOuter,
+            center = center,
+            radius = unit * 0.40f,
+        )
+        val midBrush = Brush.radialGradient(
+            0.26f to palette.midBandInner,
+            1f to palette.midBandOuter,
+            center = center,
+            radius = unit * 0.38f,
+        )
+        repeat(3) { arm ->
+            val armAngle = midAngle + arm * (TAU / 3f)
+            buildTaperedSpiralRibbon(
+                center = center,
+                startAngle = armAngle - 0.06f,
+                sweepRadians = 3.15f,
+                innerRadius = unit * 0.125f,
+                outerRadius = unit * 0.385f,
+                maxHalfWidth = unit * 0.064f,
+            )
+            scope.drawPath(path = ribbonPath, brush = midMistBrush)
+
+            buildTaperedSpiralRibbon(
+                center = center,
+                startAngle = armAngle,
+                sweepRadians = 3.05f,
+                innerRadius = unit * 0.125f,
+                outerRadius = unit * 0.37f,
+                maxHalfWidth = unit * 0.046f,
+            )
+            scope.drawPath(path = ribbonPath, brush = midBrush)
+        }
+
+        // 5. Luminous eyewall glow + fast inner eyewall spirals (3× counterclockwise).
+        scope.drawCircle(
+            brush = Brush.radialGradient(
+                0.32f to palette.eyewallGlow,
+                0.76f to palette.eyewallGlow.copy(alpha = palette.eyewallGlow.alpha * 0.32f),
+                1f to Color.Transparent,
+                center = center,
+                radius = unit * 0.215f * breath,
+            ),
+            radius = unit * 0.215f * breath,
+            center = center,
+        )
+
+        val eyewallMistBrush = Brush.radialGradient(
+            0.35f to palette.eyewallMist,
+            1f to Color.Transparent,
+            center = center,
+            radius = unit * 0.23f,
+        )
+        val eyewallBrush = Brush.radialGradient(
+            0.36f to palette.eyewallInner,
+            1f to palette.eyewallOuter,
+            center = center,
+            radius = unit * 0.215f,
+        )
+        repeat(2) { arm ->
+            val armAngle = innerAngle + arm * PI.toFloat()
+            buildTaperedSpiralRibbon(
+                center = center,
+                startAngle = armAngle - 0.08f,
+                sweepRadians = 3.25f,
+                innerRadius = unit * 0.076f,
+                outerRadius = unit * 0.225f,
+                maxHalfWidth = unit * 0.044f,
+            )
+            scope.drawPath(path = ribbonPath, brush = eyewallMistBrush)
+
+            buildTaperedSpiralRibbon(
+                center = center,
+                startAngle = armAngle,
+                sweepRadians = 3.1f,
+                innerRadius = unit * 0.078f,
+                outerRadius = unit * 0.21f,
+                maxHalfWidth = unit * 0.030f,
+            )
+            scope.drawPath(path = ribbonPath, brush = eyewallBrush)
+        }
+
+        // 6. Calm typhoon eye softly recessed inside the luminous eyewall.
+        scope.drawCircle(
+            brush = Brush.radialGradient(
+                0f to palette.eyeCenter,
+                0.62f to palette.eyeCenter,
+                0.92f to palette.eyeEdge,
+                1f to Color.Transparent,
+                center = center,
+                radius = unit * 0.072f,
+            ),
+            radius = unit * 0.072f,
+            center = center,
+        )
     }
 
-    private fun phaseWeight(phase: Float): Float = 1f - abs(2f * phase - 1f)
+    /**
+     * Builds a smooth, tapered cloud-band ribbon spiraling outward clockwise from [innerRadius]
+     * to [outerRadius], so counterclockwise storm rotation makes the leading inner edge curl
+     * forward and the tail trail gracefully behind.
+     */
+    private fun buildTaperedSpiralRibbon(
+        center: Offset,
+        startAngle: Float,
+        sweepRadians: Float,
+        innerRadius: Float,
+        outerRadius: Float,
+        maxHalfWidth: Float,
+    ) {
+        val radiusSpan = outerRadius - innerRadius
+        for (i in 0..SPIRAL_SEGMENTS) {
+            val t = i.toFloat() / SPIRAL_SEGMENTS
+            // Slightly accelerated radial expansion gives a natural logarithmic cyclone curve.
+            val radialT = t.pow(1.22f)
+            val r = innerRadius + radiusSpan * radialT
+            val theta = startAngle + sweepRadians * t
+            val envelope = sin(t * PI).toFloat().coerceAtLeast(0f).pow(0.78f) * (1f - 0.26f * t)
+            val halfWidth = maxHalfWidth * envelope
+
+            val cosT = cos(theta)
+            val sinT = sin(theta)
+            outerEdgeX[i] = center.x + cosT * (r + halfWidth)
+            outerEdgeY[i] = center.y + sinT * (r + halfWidth)
+            innerEdgeX[i] = center.x + cosT * (r - halfWidth).coerceAtLeast(0f)
+            innerEdgeY[i] = center.y + sinT * (r - halfWidth).coerceAtLeast(0f)
+        }
+
+        ribbonPath.reset()
+        ribbonPath.moveTo(outerEdgeX[0], outerEdgeY[0])
+        for (i in 1..SPIRAL_SEGMENTS) {
+            ribbonPath.lineTo(outerEdgeX[i], outerEdgeY[i])
+        }
+        for (i in SPIRAL_SEGMENTS downTo 0) {
+            ribbonPath.lineTo(innerEdgeX[i], innerEdgeY[i])
+        }
+        ribbonPath.close()
+    }
+
+    private fun drawWindFilament(
+        scope: DrawScope,
+        center: Offset,
+        startAngle: Float,
+        sweepRadians: Float,
+        innerRadius: Float,
+        outerRadius: Float,
+        strokeWidth: Float,
+        color: Color,
+    ) {
+        filamentPath.reset()
+        for (i in 0..FILAMENT_SEGMENTS) {
+            val t = i.toFloat() / FILAMENT_SEGMENTS
+            val r = innerRadius + (outerRadius - innerRadius) * t
+            val theta = startAngle + sweepRadians * t
+            val x = center.x + cos(theta) * r
+            val y = center.y + sin(theta) * r
+            if (i == 0) filamentPath.moveTo(x, y) else filamentPath.lineTo(x, y)
+        }
+        scope.drawPath(
+            path = filamentPath,
+            color = color,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        )
+    }
 }

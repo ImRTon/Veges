@@ -87,6 +87,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -109,6 +110,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.zIndex
@@ -684,12 +686,16 @@ private fun MarketPriceSurgeOutlookCard(
                         "近 3 個交易日有${outlook.affectedItemCount}項蔬果價格偏高"
             },
         shape = RoundedCornerShape(22.dp),
-        color = accent.copy(alpha = 0.09f),
+        color = accent.copy(alpha = 0.085f),
+        border = BorderStroke(
+            width = 1.dp,
+            color = accent.copy(alpha = 0.20f),
+        ),
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(13.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             AnimatedRiskIcon(
                 reason = outlook.primaryReason,
@@ -698,7 +704,7 @@ private fun MarketPriceSurgeOutlookCard(
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     outlook.primaryReason.headline,
@@ -709,13 +715,16 @@ private fun MarketPriceSurgeOutlookCard(
                 Text(
                     "近 3 個交易日，${outlook.affectedItemCount} 項蔬果價格偏高",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (outlook.affectedNames.isNotEmpty()) {
                     Text(
                         "較明顯：${outlook.affectedNames.joinToString("、")}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -769,11 +778,11 @@ private fun AnimatedRiskIcon(
             contentDescription = reason.headline
         },
         shape = RoundedCornerShape(20.dp),
-        color = accent.copy(alpha = 0.105f),
+        color = accent.copy(alpha = 0.11f).compositeOver(MaterialTheme.colorScheme.surface),
         contentColor = accent,
         border = BorderStroke(
             width = 1.dp,
-            color = accent.copy(alpha = 0.16f),
+            color = accent.copy(alpha = 0.20f),
         ),
     ) {
         if (reason.kind == PriceSurgeReasonKind.TYPHOON) {

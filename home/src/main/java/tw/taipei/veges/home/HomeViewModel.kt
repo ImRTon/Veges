@@ -342,7 +342,7 @@ internal fun decodeHomeSnapshot(raw: String?): List<HomeItem> {
             }
             val produceConceptId = ProduceConceptId(conceptId)
             val latestEstimate = if (latestAmount != null || latestDate != null) {
-                val fallbackDate = latestDate ?: LocalDate.EPOCH
+                val fallbackDate = latestDate ?: LocalDate.ofEpochDay(0)
                 Estimate(
                     conceptId = produceConceptId,
                     basis = basis,
@@ -360,7 +360,7 @@ internal fun decodeHomeSnapshot(raw: String?): List<HomeItem> {
                 null
             }
             val previousEstimate = previousAmount?.let { amount ->
-                val fallbackDate = (latestDate ?: LocalDate.EPOCH).minusDays(1)
+                val fallbackDate = (latestDate ?: LocalDate.ofEpochDay(0)).minusDays(1)
                 Estimate(
                     conceptId = produceConceptId,
                     basis = basis,

@@ -31,17 +31,20 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
@@ -141,10 +144,19 @@ fun VegesApp(
     onRequestNotificationPermission: () -> Unit = {},
 ) {
     val navController = rememberNavController()
-    val backStack by navController.currentBackStack.collectAsStateWithLifecycle()
-    val selectedTopLevel = backStack.lastOrNull { entry ->
-        TopLevelDestinations.any { entry.destination.hasRoute(it.routeClass) }
-    }?.let { entry -> TopLevelDestinations.first { entry.destination.hasRoute(it.routeClass) } }
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentTopLevel = currentBackStackEntry?.destination?.let { destination ->
+        TopLevelDestinations.firstOrNull { destination.hasRoute(it.routeClass) }
+    }
+    var lastTopLevel by remember { mutableStateOf<TopLevelDestination?>(null) }
+    if (currentTopLevel != null && lastTopLevel != currentTopLevel) {
+        lastTopLevel = currentTopLevel
+    }
+    val selectedTopLevel = currentTopLevel
+        ?: navController.previousBackStackEntry?.destination?.let { destination ->
+            TopLevelDestinations.firstOrNull { destination.hasRoute(it.routeClass) }
+        }
+        ?: lastTopLevel
 
     fun openDetail(conceptId: String, preview: ProduceConcept?) {
         navController.navigate(
