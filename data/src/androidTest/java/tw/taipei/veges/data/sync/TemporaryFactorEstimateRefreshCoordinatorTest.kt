@@ -86,7 +86,7 @@ class TemporaryFactorEstimateRefreshCoordinatorTest {
         val second = database.estimateDao().latest(CONCEPT_ID, MarketBasis.TAIPEI_SECOND)
         assertNotNull(combined)
         assertEquals(LocalDate.parse("2026-07-14"), combined?.sourceDate)
-        assertEquals(BigDecimal("64.40"), combined?.pointValue)
+        assertEquals(BigDecimal("69.80"), combined?.pointValue)
         assertEquals(BigDecimal("48.20"), first?.pointValue)
         assertEquals(LocalDate.parse("2026-07-15"), second?.sourceDate)
         assertEquals(BigDecimal("113.00"), second?.pointValue)

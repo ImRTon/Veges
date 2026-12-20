@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,7 +42,7 @@ class VegesAppNavigationTest {
     @Test
     fun officialCodeSearchReturnsTheReviewedConceptWithinThreeSeconds() {
         composeRule.onNodeWithTag("top-level-蔬菜市場").performClick()
-        composeRule.onNodeWithText("葉菜類").assertIsDisplayed()
+        composeRule.onAllNodesWithText("葉菜類").onFirst().assertIsDisplayed()
 
         val startedAt = SystemClock.elapsedRealtime()
         composeRule.onNodeWithText("搜尋蔬果名稱").performTextInput("LP2")
